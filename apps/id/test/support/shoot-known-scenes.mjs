@@ -32,7 +32,7 @@ export function knownScenes ({ RICH, connectHash, inView, knownKey, sleep }) {
     'me-old-range-added': {
       scenario: far, hash: '#/me', waitFor: '.add-id-section',
       run: async (page, expect) => {
-        await addByName(page, 'Alice.orv')
+        await addByName(page, 'Alice')
         await page.waitForSelector('article.id-card .record-list', { timeout: 30000 })
         expect(await page.locator('.notice.ok').textContent().then((words) => words.includes('alice.v1.orivonid.eth is in the list')), 'adding an ID does not say it is in the list')
         expect(await listed(page) === 1, 'the added ID has no card')
@@ -71,7 +71,7 @@ export function knownScenes ({ RICH, connectHash, inView, knownKey, sleep }) {
         await addByName(page, 'nobodyhere')
         await page.waitForFunction(() => document.querySelector('#add-id-result')?.textContent?.includes('no holder') === true, null, { timeout: 30000 })
         await addByName(page, 'a.b.c')
-        await page.waitForFunction(() => document.querySelector('#add-id-result')?.textContent?.includes('Write the name as') === true, null, { timeout: 30000 })
+        await page.waitForFunction(() => document.querySelector('#add-id-result')?.textContent?.includes('Write the username as') === true, null, { timeout: 30000 })
         expect(await listed(page) === 0, 'a refused name was listed')
         expect(await page.evaluate((key) => localStorage.getItem(key), knownKey) === null, 'a refused name was remembered')
         expect((await said(page).textContent()).length > 0, 'a refusal says nothing')

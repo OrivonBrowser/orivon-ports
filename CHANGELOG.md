@@ -200,6 +200,12 @@ All notable changes to this repository are recorded here. The format follows
   made once more after a second before the page says so; it only reads, so asking again sends nothing. When it still
   fails, the verdict carries what Orivon, the node or the wallet said under "Technical detail", as the registration
   panel already does, so a report names the step that failed.
+- `apps/id/`: Orivon ID is a username system for Orivon users. The site no longer carries the `.orv` name-resolver
+  integration (`site/resolver/`, the `orv-names` entry of its manifest, which now declares no integration), and nothing
+  on the page or in its README presents a name as a domain or a website address. The form that adds an ID by name takes
+  the username (`alice`) or its whole name (`alice.v1.orivonid.eth`), and its help and refusal say "username". A
+  username is still the label under `v1.orivonid.eth` on ENS and is checked on chain as before; sign-in, My IDs and
+  registration are unchanged, and `site/sdk/` is byte for byte what it was.
 - `apps/superproductivity/`: Angular's service worker now installs in a browser that is not Orivon. `ngsw.json` held the
   sha1 of the `index.html` the builder wrote, and the port edits that page afterwards (its hook, the icon link, the hint,
   the bridge), so the worker refused the app version ("Hash mismatch", state `EXISTING_CLIENTS_ONLY`) and the page never

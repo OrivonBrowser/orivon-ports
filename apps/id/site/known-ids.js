@@ -62,10 +62,10 @@ function writeKnown (store, address, labels) {
 }
 
 /** What follows a label when a person writes the whole name. */
-const SUFFIXES = Object.freeze([`.${SUFFIX}`, '.orv'])
+const WHOLE_NAME_SUFFIX = `.${SUFFIX}`
 
 /**
- * The label a person typed to add an ID: `alice`, `alice.v1.orivonid.eth` or `alice.orv`, in any case. A reserved label is
+ * The label a person typed to add an ID: the username `alice`, or its whole name `alice.v1.orivonid.eth`, in any case. A reserved label is
  * accepted, because the Safe may have given one away; whether the address holds it is the chain's to say.
  * @param {unknown} input
  * @returns {{ kind: 'empty' } | { kind: 'problem', words: string } | { kind: 'label', label: string }}
@@ -73,9 +73,8 @@ const SUFFIXES = Object.freeze([`.${SUFFIX}`, '.orv'])
 export function readIdName (input) {
   const normal = normalizeInput(input)
   if (!normal.ok) return normal.reason === 'empty' ? { kind: 'empty' } : { kind: 'problem', words: REASONS['notAscii']?.words ?? '' }
-  const suffix = SUFFIXES.find((one) => normal.label.endsWith(one))
-  const label = suffix === undefined ? normal.label : normal.label.slice(0, -suffix.length)
-  if (label.includes('.')) return { kind: 'problem', words: `Write the name as alice, alice.${SUFFIX} or alice.orv.` }
+  const label = normal.label.endsWith(WHOLE_NAME_SUFFIX) ? normal.label.slice(0, -WHOLE_NAME_SUFFIX.length) : normal.label
+  if (label.includes('.')) return { kind: 'problem', words: `Write the username as alice or alice.${SUFFIX}.` }
   const problem = labelProblem(label)
   return problem === null ? { kind: 'label', label } : { kind: 'problem', words: LABEL_WORDS[problem] }
 }
