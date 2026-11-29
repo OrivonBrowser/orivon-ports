@@ -83,7 +83,7 @@ export function addIdSection (app, address, hooks) {
   })
   return el('section', { class: 'add-id-section', 'aria-labelledby': 'add-id-title' },
     el('h2', { id: 'add-id-title', text: 'Add an ID you hold' }),
-    el('p', { id: 'add-id-forms', class: 'muted', text: `If an ID you hold is not above, type its name (alice, alice.${SUFFIX} or alice.orv).` }),
+    el('p', { id: 'add-id-forms', class: 'muted', text: `If an ID you hold is not above, type its username (alice or alice.${SUFFIX}).` }),
     form,
     el('details', { class: 'more' },
       el('summary', { text: 'Why can an ID be missing?' }),

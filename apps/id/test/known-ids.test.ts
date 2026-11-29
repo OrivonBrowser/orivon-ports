@@ -66,20 +66,20 @@ describe('the IDs this device remembers', () => {
 })
 
 describe('the name a person types to add an ID', () => {
-  it('takes the label alone, or the whole name under either suffix, in any case', () => {
-    for (const typed of ['alice', ' Alice ', 'alice.v1.orivonid.eth', 'ALICE.V1.ORIVONID.ETH', 'alice.orv', 'Alice.ORV']) {
+  it('takes the username alone, or the whole name under v1.orivonid.eth, in any case', () => {
+    for (const typed of ['alice', ' Alice ', 'alice.v1.orivonid.eth', 'ALICE.V1.ORIVONID.ETH']) {
       expect(readIdName(typed), typed).toEqual({ kind: 'label', label: 'alice' })
     }
   })
 
   it('accepts a label the registrar reserves, because the Safe may have given it away', () => {
-    expect(readIdName('orivon.orv')).toEqual({ kind: 'label', label: 'orivon' })
+    expect(readIdName('orivon.v1.orivonid.eth')).toEqual({ kind: 'label', label: 'orivon' })
   })
 
   it('says what is wrong, in words, for nothing, a name outside ASCII, another name and a label the registrar would refuse', () => {
     expect(readIdName('')).toEqual({ kind: 'empty' })
     expect(readIdName('   ')).toEqual({ kind: 'empty' })
-    for (const typed of ['café', 'alice.eth', 'alice.bob.orv', 'alice.v1.orivonid.eth.', 'a', '-alice', 'al ice', 'https://alice.orv', '.orv', 'alice.v1.orivonid.eth/x']) {
+    for (const typed of ['café', 'alice.eth', 'alice.bob.v1.orivonid.eth', 'alice.v1.orivonid.eth.', 'a', '-alice', 'al ice', 'https://alice.v1.orivonid.eth', '.v1.orivonid.eth', 'alice.v1.orivonid.eth/x', 'alice.orv']) {
       const read = readIdName(typed)
       expect(read.kind, typed).toBe('problem')
       expect((read as { words: string }).words.length, typed).toBeGreaterThan(10)

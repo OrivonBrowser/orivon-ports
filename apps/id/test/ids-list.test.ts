@@ -63,7 +63,7 @@ describe('listIds', () => {
 describe('adding an ID by its name', () => {
   it('adds an ID the address holds, checked on chain, and remembers it', async () => {
     const { app, store } = appOf()
-    const added = await addId(app, ALICE, 'Alice.orv', new Set())
+    const added = await addId(app, ALICE, 'Alice', new Set())
     expect(added).toMatchObject({ kind: 'added', label: 'alice' })
     expect(added.words).toContain('alice.v1.orivonid.eth')
     expect(readKnown(store, ALICE)).toEqual(['alice'])

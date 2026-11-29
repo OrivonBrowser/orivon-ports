@@ -1,4 +1,4 @@
-# `apps/id/`: Orivon ID, a name that signs you in
+# `apps/id/`: Orivon ID, a username that signs you in
 
 ## About this page
 
@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| Version | 0.1.0 |
+| Version | 0.2.4 |
 | Source | This directory: [`recipe.json`](recipe.json), [`orivon.json`](orivon.json), [`site/`](site/) |
 | Licence | This repository's, [AGPL-3.0-only](../../LICENSE) |
 | In another browser | Search, registration and My IDs work there when a wallet extension is installed (`window.ethereum`); signing in to a site works in Chromium-based browsers, and stops safely where a browser trims cross-site referrers. Reading names needs no wallet inside Orivon. |
@@ -21,6 +21,12 @@ usernames live in. The page reaches Ethereum only through the Orivon standards `
 through `window.ethereum` in another browser. The one network host it declares is `rpc.flashbots.net`,
 for the optional private send of a registration (section Registration). It is a `site` recipe, served
 as `id.orivonstack.eth` in development.
+
+**What a username is.** A username is a label registered under `v1.orivonid.eth` on ENS: `mara` is `mara.v1.orivonid.eth`.
+This page serves version 1 of the registry and writes a username as its bare label; a later version's usernames carry the
+version (`mara.v2`), and one label in two versions is two usernames. A username is for people using Orivon: it signs them in to
+Web3sites, and it is not a domain or a website address. Everything the page says about one is read from the registry on chain
+and checked (section Design notes, `attribution`).
 
 | File | What it is |
 |---|---|
@@ -146,8 +152,7 @@ one whose `multicall` stops at a single revert, is asked through Multicall3's `a
 (`0xcA11bde05977b3631167028862bE2a173976CA11`; an address with no code answers nothing and the next way is tried), and
 otherwise one call per record. Each way is tried only when the one before it failed as a whole. A record the resolver fails is
 listed in `failed` and the others are still read; a node that cannot be asked rejects the read, as every read does. A card of
-My IDs reads its records in 3 calls (the registry's resolver, the question, the batch) whatever the number of keys, and the `.orv`
-resolver asks its records in one multicall of its own (`site/resolver/orv-records.js`).
+My IDs reads its records in 3 calls (the registry's resolver, the question, the batch) whatever the number of keys.
 
 **Resume trusts only what it cannot derive.** The stored label, price and commitment are derived again, and so is
 the plan of transactions (`decide` reads it from the chain, never from the record): the
@@ -230,7 +235,7 @@ the registry's first block. A range that cannot be read does not fail the call: 
 could not see, and the page says it, never as a reason to try again. The rest comes from the IDs this device
 remembers for the address (`known-ids.js`: after a registration finishes, a sign-in shares them, a scan finds
 them, or the person adds one by name) and from "Add an ID you hold", which reads the attribution rule for the
-typed label (`alice`, `alice.v1.orivonid.eth` or `alice.orv`) and keeps it if the address holds it. A remembered
+typed label (`alice` or `alice.v1.orivonid.eth`) and keeps it if the address holds it. A remembered
 ID is asked of the chain every time before it is listed; one the address no longer holds is shown with why,
 and can be forgotten. My IDs and the sign-in screen share one list (`ids-list.js`). Nothing leaves the device:
 no indexer and no server keep the history.
@@ -295,64 +300,6 @@ the Orivon wallet's published signature for `Hello World`, byte for byte.
 The fork tests (`test/fork-signin.test.ts`) buy a name for an account whose key the test holds, sign in
 through the real `ecrecover`, registry and resolver, delegate a key, sign an action, revoke, transfer
 the name, and sign in from an account that delegates by EIP-7702.
-
-## The `.orv` resolver
-
-`site/resolver/` is a name resolver the site carries, declared in [`orivon.json`](orivon.json) as the integration
-`orv-names`, shown as "ID names (.orv)": Orivon draws an installed integration's own icon only when its name holds no
-word that a built-in service goes by. It answers Orivon's `NAMES_0_1` for the names under `.orv`, so `alice.orv` opens what `alice.v1.orivonid.eth`
-holds. It is a page that runs hidden inside Orivon, not a server, and it reads Ethereum through `ETH_NET_0_1_READONLY`
-and nothing else: a resolver provides `NAMES_0_1` and may not use it.
-
-| File | What it is |
-|---|---|
-| [`site/resolver/index.html`](site/resolver/index.html) | The hidden page: one module script, nothing inline |
-| [`site/resolver/resolver.js`](site/resolver/resolver.js) | `provide('NAMES_0_1', { resolve })`, once; reads Ethereum with the `use` of the call it serves |
-| [`site/resolver/orv-names.js`](site/resolver/orv-names.js) | The name rules, the check that the owner alone controls the label, and the walk from the registry to the resolver |
-| [`site/resolver/orv-records.js`](site/resolver/orv-records.js) | The resolver's contenthash and content text records, in one multicall or one by one |
-| [`site/resolver/orv-answer.js`](site/resolver/orv-answer.js), [`orv-contenthash.js`](site/resolver/orv-contenthash.js) | The records as the answer `NAMES_0_1` defines: ENSIP-7 contenthash to an address, text values to addresses |
-| [`site/resolver/orv-names.svg`](site/resolver/orv-names.svg) | The integration's icon |
-
-**How a person adds it.** In Orivon, open this site and press the key in the address bar: the Uses page lists the resolver
-under "Brings its own", with an "Add to browser" button. Or open Integrations, "Add from a site...", and type
-`id.orivonstack.eth`. Either asks one question that names what is added, the standard it uses and the site it comes from;
-nothing is written before the yes. The declaration also allows the site's own copy (`onTheFly`), which runs for this
-site alone while one of its pages is open and needs no add.
-
-**When `.orv` starts to open.** Orivon routes a namespace it has not seen before from its next start, because it hands the
-network layer the namespaces of the installed resolvers once, at launch. After the add, Orivon asks to restart; `alice.orv`
-opens from that start. The site's own copy is never routed, so it cannot open a name typed in the address bar. This is how
-the Orivon build this page was written against behaves; a build that routes a namespace as it is added needs no restart.
-
-**How `.orv` relates to `<label>.v1.orivonid.eth`.** `.orv` is not a DNS name: it exists only in Orivon, which sends it to
-this resolver. `<label>.orv` stands for `<label>.v1.orivonid.eth` and `<a>.<label>.orv` for `<a>.<label>.v1.orivonid.eth`,
-the same labels in the same registry (R1), with the same owner, resolver and records. Nothing about `.orv` is stored
-on chain; the resolver builds the Ethereum name from the labels it has checked.
-
-| Step | What the resolver does |
-|---|---|
-| Name | Only `<label>.orv` and deeper names, in any case, with one trailing dot allowed. The label that was sold must pass `isValidLabel` and be ASCII; a label below it is 1 to 63 of `a-z`, `0-9` and inner hyphens. At most six labels. Anything else is "not found" and no chain call is made; a name outside `.orv` is refused so the router asks the next provider |
-| Owner | `R1.getOwner(id)` names a holder, and `R1.roleCount(id)` equals `R1.roles(id, holder)`: the holder alone controls the name. A name someone else holds a role on, a name nobody holds and a reserved label answer "not found", and no resolver is asked |
-| Resolver | `R1.getResolver(label)`; for a deeper name, the walk down `getSubregistry` of each label and the deepest resolver found, as ENSv2 finds it. No Universal Resolver is asked. A resolver above the end of the name counts only if it is ENSIP-10 |
-| Block | Every read is made at the block `blockNumber` answered first, and the answer says which |
-| Records | Asked of the resolver for `<...>.v1.orivonid.eth`, on chain only (an off-chain lookup is not followed) |
-
-| The resolver's record | The answer |
-|---|---|
-| `contenthash` (ENSIP-7: ipfs, ipns key or DNSLink, swarm, arweave) | `ownerDefault`: type `ipfs`, `ipns`, `bzz` or `arw`, value `ipfs://<CIDv1>`, `ipns://<key or domain>`, `bzz://<reference>` or `ar://<id>`; `null` for none or a protocol Orivon does not load |
-| text `content.ipfs`, `content.bzz`, `content.arw`, `content.magnet`, `content.https`, `content.http`, `content.ddoc` | `records`, in that order, one per key, type `ipfs`, `bzz`, `arw`, `magnet`, `https`, `http`, `ddoc`; a value that is not well-formed, or is over 2048 characters, is left out |
-| text `url`, `addr`, any other key | not part of the answer |
-
-A name whose records are all empty answers no default and no records, which Orivon reads as "Nothing here". The resolver
-throws only when the node cannot be asked, or when it could read no record because some failed to answer, so the router goes
-on to the next provider. A text value is passed as its owner wrote it, in the form of an address; Orivon reads each
-record again before it loads anything from it.
-
-Tests: the name rules, the owner check, the walk and the failures over a fake registry (`test/orv-names.test.ts`); the
-contenthash vectors, which agree with `multiformats` byte for byte, and the text rules (`test/orv-answer.test.ts`); the
-manifest entry, the page, the icon, and `provide` called once with exactly `resolve` (`test/orv-integration.test.ts`); and a
-fork test that buys a name for real, sets its records and resolves it end to end, including a role granted to a second
-account and taken back (`test/fork-orv.test.ts`).
 
 ## The interface
 
