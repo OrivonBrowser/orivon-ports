@@ -48,6 +48,6 @@ pin moves.
 
 This repository distributes none of TiddlyWiki. The tree a build produces does: upstream's kernel,
 core, plugins, themes, languages and two editions (BSD-3-Clause, with the licences their own files
-state), orivon-mvp's Node shim (AGPL-3.0) and upstream's `license`, copied to `/LICENSE` in the
-served tree. A build served to other people is therefore a conveyed AGPL work as a whole, with
-TiddlyWiki's BSD notice travelling with its part.
+state), the Node shim from the package `@orivon/shim` (MIT) and upstream's `license`, copied to
+`/LICENSE` in the served tree. A build served to other people carries each part under its own
+licence, with TiddlyWiki's BSD notice travelling with its part.
