@@ -744,8 +744,8 @@ console, while its `console.warn` and `console.error` arrive in the shell's outp
 - **The gateway serves files only**, marked `nosniff` and sandboxed, with a content type from the name or the first
   bytes, and `Range`; `?format=ipns-record` is the node's signed record, passed through.
 - **The Worker is one file bundled for the shim.** Its dependencies (pkc-js and `@bitsocial/bso-resolver` at the desktop
-  clients' versions, the facade's own) install from `node/package-lock.json`; the build takes the shim from the Orivon
-  checkout `ORIVON_MVP_ROOT` names, and the same sources build against v0.1.0 and against main.
+  clients' versions, the facade's own) install from `node/package-lock.json`; the build takes the shim from the `@orivon/shim`
+  package this repository installs, and the same sources build against v0.1.0 and against main.
 - **Each gap in Orivon's shim has one module, deleted on its own once Orivon closes it.**
 
   | Gap | Module | What it does |

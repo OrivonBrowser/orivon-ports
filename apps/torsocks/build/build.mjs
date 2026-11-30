@@ -5,13 +5,12 @@
 //   index.html, styles.css, assets/   the page (../page/), copied
 //   app.js                            the page's code, bundled with Orivon's Node shim
 //   bin/torsocksd.p2/                 the daemon (../daemon/), built for wasm32-wasip2
-//                                     and transpiled for orivon-mvp's WASI 0.2 host
+//                                     and transpiled for Orivon's WASI 0.2 host
 //
 // The daemon is built in one directory per machine, RUST_ROOT, which holds its
 // source copy, the patched crates, Cargo's home and target and the WASI SDK, so
 // the build is the same bytes from any checkout. The Node tools are kept in
-// <build folder>/torsocks/node-tools/. It needs Rust from rustup and ORIVON_MVP_ROOT
-// (default ../orivon-mvp beside this repository).
+// <build folder>/torsocks/node-tools/. It needs Rust from rustup.
 
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -20,7 +19,7 @@ import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { loadShimPlugin, printWarnings, stableBundlePaths } from '../../../src/build/esbuild-kit.mjs'
+import { loadShimPlugin, printWarnings, shimRoot, stableBundlePaths } from '../../../src/build/esbuild-kit.mjs'
 import { lockVersion, preparePatchedCrates, unlockPatched } from './crates.mjs'
 import { ensureNodeTools, ensureRustTarget, ensureWasiSdk, findRust, RUST_TARGET, wasiBuildEnv } from './toolchain.mjs'
 import { transpileComponent } from './transpile.mjs'
@@ -111,8 +110,6 @@ async function bundlePage (toolsDir) {
   for (const file of PAGE_FILES) await cp(join(APP_DIR, 'page', file), join(OUT, file), { recursive: true })
 }
 
-const mvpRoot = () => process.env.ORIVON_MVP_ROOT ?? resolve(APP_DIR, '..', '..', '..', 'orivon-mvp')
-
 const arti = await checkPin()
 const rust = findRust()
 ensureRustTarget(rust.rustup)
@@ -131,6 +128,6 @@ try {
 }
 await rm(OUT, { recursive: true, force: true })
 await mkdir(join(OUT, 'bin'), { recursive: true })
-await transpileComponent({ component, name: PROGRAM, outDir: join(OUT, 'bin'), toolsDir, mvpRoot: mvpRoot() })
+await transpileComponent({ component, name: PROGRAM, outDir: join(OUT, 'bin'), toolsDir, shimDir: shimRoot() })
 await bundlePage(toolsDir)
 console.log(`orivon-dist: page, app.js and bin/${PROGRAM}.p2 written`)

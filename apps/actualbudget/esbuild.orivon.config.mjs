@@ -5,8 +5,8 @@
 //                           desktop-electron/bin/update-client copies it: without sourcemaps,
 //                           the browser backend's data and *.wasm
 //   server.mjs              upstream's desktop backend (loot-core's bundle.desktop.js, unchanged) and
-//                           bridge/server-entry.js, bundled for the Node shim of orivon-mvp: every
-//                           Node builtin and `better-sqlite3` go to the shim through mvp's esbuild plugin
+//                           bridge/server-entry.js, bundled for Orivon's Node shim: every
+//                           Node builtin and `better-sqlite3` go to the shim through its esbuild plugin
 //   sqlite3.wasm            the SQLite engine, which the bundle fetches beside itself
 //   orivon/actual-backend.js  the page's side of the backend (bridge/backend-entry.js)
 //   install/                the files the backend reads at run time: the database template and the

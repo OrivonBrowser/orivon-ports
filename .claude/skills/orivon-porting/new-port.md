@@ -18,7 +18,8 @@ when skipped. Work in a worktree of this repository off `origin/main`, never the
   Above it, **Suggested buckets** gives per member the channel, the `ipcMain` handler (`file:line`),
   the APIs it calls and a suggested bucket or `none`. It is evidence for step 2, never the answer:
   read the handler yourself for every member, and a `none` is not `hand`.
-  It needs the orivon-mvp checkout (`../orivon-mvp`, `ORIVON_MVP_ROOT` or `--mvp <path>`). Its numbers are a floor, not a
+  It needs the orivon-mvp checkout (`../orivon-mvp`, `ORIVON_MVP_ROOT` or `--mvp <path>`) for the Electron
+  and native-package tables, and reads the Node-module table from the installed `@orivon/shim`. Its numbers are a floor, not a
   count:
   - computed keys and `Object.assign` defeat a static read, and a member name shared by two globals
     is counted once;

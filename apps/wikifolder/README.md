@@ -102,4 +102,4 @@ Also, with no catalogue row yet:
 - the shim's `vm` object accepts assignment of `createContext` and `runInContext` in the child;
 - the page writes about twelve hundred files through `fs/promises` at 80 calls a second without a `limit` refusal.
 
-At build time, an esbuild plugin at `$ORIVON_MVP_ROOT/src/shim/bundler/esbuild-plugin.ts` exporting `orivonShimPlugin()` and `virtualRoot`.
+At build time, the esbuild plugin of the `@orivon/shim` package (this repository's devDependency), exporting `orivonShimPlugin()` and `virtualRoot`.

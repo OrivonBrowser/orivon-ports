@@ -2,7 +2,7 @@
 // renderer is kept as built, in apps/desktop/out/renderer. This bundles what its Electron main
 // process and preload would have been: the preload, which builds window.zen, and the part of the
 // main process that reads and writes the notes, as one classic script beside the renderer
-// (orivon/zennotes.js). Both run in the page, on orivon-mvp's shim, where the preload's calls
+// (orivon/zennotes.js). Both run in the page, on Orivon's shim, where the preload's calls
 // reach the main-process half over the shim's in-page message bus.
 //
 // The decisions are in bridge/build-plan.js; README.md, Design notes, says why.

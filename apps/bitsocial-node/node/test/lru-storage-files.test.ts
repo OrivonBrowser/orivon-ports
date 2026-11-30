@@ -1,15 +1,15 @@
 // pkc-js keeps its caches (the name-resolution cache, the evm-contract challenge's wallet cache) in SQLite, one connection per
 // cache name. These tests run pkc-js's own cache code, cut out of the chunk the Worker is built from, over Orivon's shim SQLite
 // (the one the Worker uses) on an in-memory file layer: with every cache on one file the shim fails as the Worker did, and with
-// the build's patch, a file for each cache name, it does not. They need the Orivon checkout the build takes the shim from
-// (`ORIVON_MVP_ROOT`, else the one beside this repository) and are skipped when it is not there.
+// the build's patch, a file for each cache name, it does not. They need the `@orivon/shim` package the build takes the shim from
+// (its SQLite adapter and its in-memory file layer) and are skipped when the install has neither.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path, { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { mvpRootOf } from '../../../../src/build/esbuild-kit.mjs'
+import { shimRoot as installedShimRoot } from '../../../../src/build/esbuild-kit.mjs'
 import { lruStorageFiles } from '../../build/gap-lru-storage.mjs'
 
 const CHUNKS = join(dirname(fileURLToPath(import.meta.url)), '..', 'node_modules', '@pkcprotocol', 'pkc-js', 'dist', 'bundled', 'chunks')
@@ -43,7 +43,7 @@ function cacheClassOf (chunk: string, Database: unknown): CacheClass {
   return new Function('Database', 'path', ...Object.keys(fakes), body)(Database, path, ...Object.values(fakes)) as CacheClass
 }
 
-const shimRoot = mvpRootOf()
+const shimRoot = installedShimRoot()
 const shimSource = join(shimRoot, 'src', 'shim', 'sqlite')
 const available = existsSync(join(shimSource, 'better-sqlite3.ts')) && existsSync(join(shimSource, 'tests', 'support', 'memory-sync-fs.ts'))
 

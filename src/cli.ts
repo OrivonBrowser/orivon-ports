@@ -66,8 +66,9 @@ Options
   --port <n>         run/serve: one app on this port instead of its recipe's
   --emit <app>       recon only: write its member list into apps/<app>/bridge/members.json
   --global <name>    recon only: emit just this exposeInMainWorld name, not every one
-  --mvp <path>       recon only: the orivon-mvp checkout whose compatibility tables give the
-                     verdicts (default: $ORIVON_MVP_ROOT, else ../orivon-mvp)
+  --mvp <path>       recon only: the orivon-mvp checkout whose Electron and native-package tables
+                     give the verdicts (default: $ORIVON_MVP_ROOT, else ../orivon-mvp); the
+                     Node-module table comes from the installed @orivon/shim package
   --commit <sha>     verify only: the orivon-ports commit to rebuild at (default: the published
                      manifest's source.portsCommit)
   --from <url>       verify only: read the published tree from this https address instead of the
@@ -363,7 +364,7 @@ async function main (argv: readonly string[]): Promise<void> {
         members: [], suggested: 0, limits: [`the suggestions could not be computed: ${error instanceof Error ? error.message : String(error)}`]
       }))
       const feasibility = await assess(clone, report, { ...mvp === undefined ? {} : { mvp } })
-      if (mvp !== undefined && !feasibility.mvp.found) throw new Error(`--mvp ${mvp}: no orivon-mvp compatibility tables there (looked for docs/planning/compatibility/table-2b-electron.md)`)
+      if (mvp !== undefined && !feasibility.mvp.found) throw new Error(`--mvp ${mvp}: no orivon-mvp compatibility tables there (looked for docs/planning/compatibility/table-2b-electron.md and table-5-native-modules.md)`)
       const json = flag(argv, 'json')
       process.stdout.write(json ? `${JSON.stringify({ ...report, feasibility, suggestions }, null, 2)}\n` : `${formatFullRecon(report, clone, feasibility, report.bridgeNames.length === 0 ? '' : formatSuggestions(suggestions))}\n`)
       const say = json ? process.stderr : process.stdout

@@ -4,7 +4,7 @@
 //
 //   server.mjs    the one file upstream's tiddlywiki.js is: it boots the kernel
 //                 from the install tree and runs the command line it is given.
-//                 Bundled for the Node shim of orivon-mvp (platform 'node'),
+//                 Bundled for Orivon's Node shim (platform 'node'),
 //                 with the vm stand-in in bridge/
 //   launcher.js   the page that unpacks the tree, starts the server and shows
 //                 what it serves

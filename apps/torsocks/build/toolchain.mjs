@@ -29,7 +29,7 @@ const WASI_SDK_ASSETS = {
   'win32-arm64': ['arm64-windows', '45e1c71f3e965621e7b98ebe1d37b0e4b1f77f3e8072113ffb4534e67b1a4b7c']
 }
 
-/** esbuild at the version orivon-mvp's shim plugin is built against; jco-transpile at the one its WASI host is tested with. */
+/** esbuild at the version the `@orivon/shim` plugin is tested with; jco-transpile at the one its WASI host is tested with. */
 export const NODE_TOOLS = { esbuild: '0.25.12', '@bytecodealliance/jco-transpile': '0.15.0' }
 
 const exe = (name) => (process.platform === 'win32' ? `${name}.exe` : name)

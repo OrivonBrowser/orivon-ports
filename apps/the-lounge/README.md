@@ -37,15 +37,14 @@ a launcher page.
 
 ## Running it
 
-It needs a checkout of **orivon-mvp** beside this repository, because the server is bundled
-against orivon-mvp's Node shim:
+The server is bundled against Orivon's Node shim, the `@orivon/shim` package that `npm install`
+puts in this repository, so nothing else is needed:
 
 ```bash
-ORIVON_MVP_ROOT=/path/to/orivon-mvp node src/cli.ts run the-lounge
+node src/cli.ts run the-lounge
 ```
 
-`ORIVON_MVP_ROOT` defaults to `../orivon-mvp` relative to this repository, and the build stops
-with a message naming the variable when `src/shim/bundler/esbuild-plugin.ts` is not there. The
+The build stops with a message naming the package when it is not installed. The
 build takes minutes: it clones upstream, runs `yarn install --frozen-lockfile` and upstream's own
 `yarn build` (the Vite client and `tsc` over the server), then this port's
 [`esbuild.orivon.config.mjs`](esbuild.orivon.config.mjs).
@@ -201,5 +200,5 @@ relying on the server noticing a new file.
 - `net.listen` on `127.0.0.1:9000` under `tcp.listen.local`.
 - `<webview>` under `web.embed`'s local pattern, `loadURL`, and the `orivon-popup` and
   `orivon-download` events.
-- At build time, an esbuild plugin at `$ORIVON_MVP_ROOT/src/shim/bundler/esbuild-plugin.ts`
+- At build time, the esbuild plugin of the `@orivon/shim` package (this repository's devDependency),
   exporting `orivonShimPlugin()` and `virtualRoot`.

@@ -2,9 +2,9 @@
 // Two bundles and the install tree, all into ./orivon-dist:
 //
 //   server.mjs    upstream's TypeScript sources (server/index.ts), bundled for
-//                 the Node shim of orivon-mvp: platform 'node', so `ws` and
+//                 Orivon's Node shim: platform 'node', so `ws` and
 //                 irc-framework keep their TCP and socket code, and every Node
-//                 builtin goes to the shim through mvp's esbuild plugin
+//                 builtin goes to the shim through its esbuild plugin
 //   launcher.js   the page that forks the server and shows what it serves
 //   install/      upstream's public/ and defaults/config.js, which the server
 //                 reads with `fs`, and install.json (a stamp and the file list).

@@ -184,6 +184,16 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- Orivon's Node shim comes from the npm package `@orivon/shim`, a devDependency of this repository, and no longer
+  from an orivon-mvp checkout found through `ORIVON_MVP_ROOT`. The apps that bundle Node code (Actual Budget,
+  Bitsocial Node, DecentraWiki, Share, The Lounge, TorSocks, WebTorrent, WikiFolder and ZenNotes) load its esbuild
+  plugin, and TorSocks its WASI host's rules, from `node_modules`, with no environment override; to build against a
+  shim that is not released, `npm install --no-save <path to a checkout of orivon-shim>`. `orivon-port recon` reads
+  the table of Node modules, the generated refusal lists and the list of Node exports from the package, and still
+  reads the Electron and native-package tables from an orivon-mvp checkout (`--mvp`, `ORIVON_MVP_ROOT`).
+  `stableBundlePaths()` names the shim's files `orivon-shim/...`, so the module comments of each such bundle read
+  differently and a rebuild is a new build. `Build attested` clones no orivon-mvp checkout, has no `mvp-ref` input,
+  and its summary names the `@orivon/shim` the lockfile pins.
 - `apps/id/`: Orivon ID's sign-in is protocol version 2, which does not interoperate with version 1. The relying
   site keeps its request in its own storage and hands it to the ID site through a fixed bridge page of its own
   (`site/sdk/bridge.html`, served under a content policy), so a link carries only the audience, and the ID site

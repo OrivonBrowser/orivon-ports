@@ -32,7 +32,7 @@ manifest, the build that bundles upstream's own renderer code, and the stand-in 
 It is the whole client, not the browser build of webtorrent: TCP peers, the DHT, UDP, HTTP and
 WebSocket trackers, peer exchange, WebRTC peers, encrypted connections, and the player streaming from
 upstream's own HTTP server inside the page. Both of upstream's windows (the hidden torrent window and
-the main window) run in one page, with Node's networking and files provided by orivon-mvp's shim.
+the main window) run in one page, with Node's networking and files provided by Orivon's shim.
 
 ## Running it
 
@@ -69,8 +69,8 @@ with the names file (the repository [`README.md`](../../README.md), Opening it b
   The binary keeps upstream's `isProduction()` false: the shim's `execPath` is empty, which on `linux`
   would read as a packaged install and start telemetry and update checks. The platform stays the shim's,
   since the computer the bundle runs on is not known when it is built.
-- **Every Node builtin and `electron` is orivon-mvp's shim**, through its esbuild plugin
-  (`ORIVON_MVP_ROOT`, else `../orivon-mvp`). Upstream's own modules get `electron.js`, which adds
+- **Every Node builtin and `electron` is the shim**, through the esbuild plugin of the `@orivon/shim`
+  package. Upstream's own modules get `electron.js`, which adds
   `remote` (below).
 - **One page.** `page-entry.js` loads the main-process stand-in, then upstream's torrent window, then
   its main window, in the order Electron starts them. orivon-mvp's `ipcRenderer` and `ipcMain` are one

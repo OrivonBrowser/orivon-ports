@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { ELECTRON_TABLE, loadCompat, mvpCandidate, NATIVE_TABLE, NODE_TABLE, trimTo } from './compat-tables.ts'
+import { ELECTRON_TABLE, loadCompat, mvpCandidate, NATIVE_TABLE, trimTo } from './compat-tables.ts'
 import type { Compat, Index, Row, Status } from './compat-tables.ts'
 import { formatRecon } from './recon.ts'
 import type { ReconReport } from './recon.ts'
@@ -62,6 +62,8 @@ export interface Verdict {
 
 export interface Feasibility {
   readonly mvp: { readonly found: boolean; readonly path: string; readonly from: string }
+  /** The installed `@orivon/shim` package the Node-module table and the refusal lists were read from; null when there is none, or no tables were read. */
+  readonly shim: string | null
   readonly warnings: readonly string[]
   readonly scan: { readonly files: number; readonly testFilesSkipped: number; readonly computedSpawns: number }
   readonly verdicts: readonly Verdict[]
@@ -220,7 +222,7 @@ function judgeNode (uses: readonly Use[], compat: Compat): Draft[] {
 
 /**
  * Whether Node exports `member` from `module`: a local variable named `path` has no `charAt` to report.
- * orivon-mvp records Node's exports per module; without that file Node itself is asked, with its
+ * The shim package records Node's exports per module; without that file Node itself is asked, with its
  * warnings muted (loading `node:sqlite` prints one). True when neither can say.
  */
 function isNodeMember (compat: Compat, module: string, member: string): boolean {
@@ -296,6 +298,7 @@ export function judge (scan: UsageScan, compat: Compat | undefined, mvp: Feasibi
   const verdicts = place(drafts)
   return {
     mvp,
+    shim: compat?.shim ?? null,
     warnings: compat?.warnings ?? [],
     scan: info,
     verdicts,
@@ -306,10 +309,10 @@ export function judge (scan: UsageScan, compat: Compat | undefined, mvp: Feasibi
 }
 
 /** Finds the tables, reads the app's source and judges the one against the other. */
-export async function assess (clone: string, report: ReconReport, options: { mvp?: string; env?: NodeJS.ProcessEnv } = {}): Promise<Feasibility> {
+export async function assess (clone: string, report: ReconReport, options: { mvp?: string; env?: NodeJS.ProcessEnv; shim?: string | null } = {}): Promise<Feasibility> {
   const candidate = mvpCandidate(options.mvp, options.env)
-  const found = [ELECTRON_TABLE, NODE_TABLE, NATIVE_TABLE].some((file) => existsSync(join(candidate.path, file)))
-  const compat = found ? await loadCompat(candidate.path) : undefined
+  const found = [ELECTRON_TABLE, NATIVE_TABLE].some((file) => existsSync(join(candidate.path, file)))
+  const compat = found ? await loadCompat(candidate.path, options.shim) : undefined
   const processKeys = new Set([...compat?.electron.keys() ?? []].filter((key) => key.startsWith('process.')))
   const scan = await scanClone(resolve(clone), report.roots, processKeys)
   return judge(scan, compat, { found, path: candidate.path, from: candidate.from })
@@ -361,7 +364,7 @@ const byName = (a: Verdict, b: Verdict): number => a.area.localeCompare(b.area) 
 
 /** The "What Orivon can run" section of a recon report. */
 export function formatFeasibility (feasibility: Feasibility): string {
-  const { mvp, counts, verdicts, scan, droppedCount, declaredCount } = feasibility
+  const { mvp, shim, counts, verdicts, scan, droppedCount, declaredCount } = feasibility
   const running = verdicts.filter((verdict) => verdict.runs)
   const dropped = verdicts.filter((verdict) => verdict.category === 'dropped').sort(byName)
   const declared = verdicts.filter((verdict) => verdict.declared).sort(byName)
@@ -369,9 +372,9 @@ export function formatFeasibility (feasibility: Feasibility): string {
   if (!mvp.found) {
     out.push(`**No orivon-mvp checkout was found**, so nothing below has a verdict. Looked at \`${mvp.path}\` (${mvp.from}).`,
       'Point `ORIVON_MVP_ROOT` at a checkout of orivon-mvp, or pass `--mvp <path>`, and run recon again: the verdicts are read from its',
-      'compatibility tables at run time, never kept in this repository.', '')
+      'Electron and native-package tables at run time, never kept in this repository.', '')
   } else {
-    out.push(`Verdicts are read from orivon-mvp's compatibility tables at \`${mvp.path}\` (${mvp.from}); each line names the table and row it came from.`, '')
+    out.push(`Verdicts are read from orivon-mvp's Electron and native-package tables at \`${mvp.path}\` (${mvp.from}) and from the Node-module table of the installed \`@orivon/shim\` package${shim === null ? ' (not installed)' : ` at \`${shim}\``}; each line names the table and row it came from.`, '')
     for (const warning of feasibility.warnings) out.push(`**Warning:** ${warning}`, '')
   }
   const more = (droppedCount > 0 ? ` ${String(droppedCount)} more sit only in main or preload, which the port drops.` : '') +

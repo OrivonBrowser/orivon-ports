@@ -2,9 +2,9 @@
 // pure function over its text.
 //
 // An unminified esbuild bundle names each module by its path, and the Node shim
-// comes from the orivon-mvp checkout, so a wrapper that bundles the shim without
-// `stableBundlePaths()` (src/build/esbuild-kit.mjs) writes that checkout's
-// folder into the tree. The tree's hash is then the machine's, and an
+// comes from the `@orivon/shim` package in `node_modules`, so a wrapper that
+// bundles the shim without `stableBundlePaths()` (src/build/esbuild-kit.mjs)
+// writes the folder of that install into the tree. The tree's hash is then the machine's, and an
 // independent build cannot confirm a published one. A wrapper is a file under
 // `apps/` that calls `loadShimPlugin()` or `orivonShimPlugin()`; each esbuild
 // `plugins` list that holds the shim plugin must end with `stableBundlePaths()`.
@@ -79,7 +79,7 @@ export function shimPathProblems (files: readonly BuildFile[]): string[] {
       if (shims.length === 0) continue
       const last = elementsOf(body).at(-1) ?? ''
       if (!STABLE_LAST.test(last)) {
-        problems.push(`${file.path}:${String(lineOf(code, open))}: the plugins list passes orivonShimPlugin() and does not end with stableBundlePaths(), so the bundle names the folder orivon-mvp was checked out in (src/build/esbuild-kit.mjs)`)
+        problems.push(`${file.path}:${String(lineOf(code, open))}: the plugins list passes orivonShimPlugin() and does not end with stableBundlePaths(), so the bundle names the folder the shim was installed in (src/build/esbuild-kit.mjs)`)
       }
     }
     const calls = [...code.matchAll(SHIM_PLUGIN)]

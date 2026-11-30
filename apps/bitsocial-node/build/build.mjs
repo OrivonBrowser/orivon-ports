@@ -12,7 +12,7 @@
 // - `bundle.json`: each file a page needs to run the node, with its sha256; `build.json`: what was built from.
 //
 // pkc-js comes from the package npm installs at the version in node/package.json; the clone has to be at the same
-// version. The shim comes from the Orivon checkout `ORIVON_MVP_ROOT` names (an esbuild plugin, README.md section Design notes).
+// version. The shim comes from the `@orivon/shim` package this repository installs (an esbuild plugin, README.md section Design notes).
 
 import { execFileSync } from 'node:child_process'
 import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -20,7 +20,7 @@ import { createRequire } from 'node:module'
 import { dirname, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { loadShimPlugin, mvpRootOf, printBuildFailure, printWarnings, stableBundlePaths } from '../../../src/build/esbuild-kit.mjs'
+import { loadShimPlugin, printBuildFailure, printWarnings, shimRoot, stableBundlePaths } from '../../../src/build/esbuild-kit.mjs'
 import { writeBundleManifest } from './bundle-manifest.mjs'
 import { BOARD_MANAGER_PACKAGE, boardManagerSource } from './board-manager.mjs'
 import { challengeSources } from './challenges.mjs'
@@ -55,7 +55,6 @@ if (cloneVersion !== pkcPackage.version) {
 await installed('esbuild')
 const boardManager = await installed(BOARD_MANAGER_PACKAGE)
 const esbuild = createRequire(join(nodeDir, 'package.json'))('esbuild')
-const mvpRoot = mvpRootOf()
 const { orivonShimPlugin, shimAssets } = await loadShimPlugin()
 
 await rm(out, { recursive: true, force: true })
@@ -91,7 +90,7 @@ await bundle('node/server.mjs', {
   define: { BITSOCIAL_NODE_FLAGS: JSON.stringify(NODE_COMPONENT.flags), ...serverAddress },
   plugins: [
     builtinStubs,
-    registryResolver(mvpRoot),
+    registryResolver(shimRoot()),
     lockResolver,
     boardManagerSource({ version: String(boardManager.version) }),
     challengeSources(),

@@ -8,7 +8,7 @@
 //                          nodeIntegration: Node resolution (platform 'node'),
 //                          so no package's `browser` field turns TCP, the DHT or
 //                          the streaming server off, and every Node builtin and
-//                          `electron` go to orivon-mvp's shim
+//                          `electron` go to Orivon's shim
 //   index.html             upstream's static/main.html, its require() replaced
 //                          by the bundle
 //   static/                upstream's static/, served as it is

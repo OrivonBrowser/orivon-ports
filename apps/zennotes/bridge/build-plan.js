@@ -14,7 +14,7 @@ export const CONFIG_DIR = '/orivon/app/config'
 
 /**
  * Modules upstream's main process imports that the port answers itself, each in bridge/: the
- * `electron` module (orivon-mvp's shim plus the two members the preload needs), and the file
+ * `electron` module (Orivon's shim plus the two members the preload needs), and the file
  * watcher, which needs `fs.watch`.
  */
 export const STAND_INS = {
