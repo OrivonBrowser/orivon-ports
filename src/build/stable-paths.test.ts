@@ -38,12 +38,15 @@ function layout (shimDir: string[], portsDir: string[]): Layout {
   return { shim, ports, clone, dist: join(ports, 'out', 'demo', 'dist') }
 }
 
-/** What the shim plugin does for `require('net')`: a module of the checkout, under a namespace of its own. */
+/**
+ * What the shim plugin does for `require('assert')`: a module of the package under a namespace of its own, named by its
+ * place in the package, with the file's real path in `pluginData`.
+ */
 const shimPlugin = (shim: string): esbuild.Plugin => ({
   name: 'shim',
   setup (build) {
-    build.onResolve({ filter: /^virtual:thing$/ }, () => ({ path: join(shim, 'src', 'shim', 'thing.js'), namespace: 'orivon-shim-require' }))
-    build.onLoad({ filter: /.*/, namespace: 'orivon-shim-require' }, (args) => ({ contents: readFileSync(args.path, 'utf8'), loader: 'js' }))
+    build.onResolve({ filter: /^virtual:thing$/ }, () => ({ path: 'src/shim/thing.js', namespace: 'orivon-shim-require', pluginData: join(shim, 'src', 'shim', 'thing.js') }))
+    build.onLoad({ filter: /.*/, namespace: 'orivon-shim-require' }, (args) => ({ contents: readFileSync(args.pluginData as string, 'utf8'), loader: 'js' }))
   }
 })
 
@@ -70,7 +73,8 @@ describe('a bundle built from two checkout paths', () => {
   it('differs without the plugin, which is the fault', async () => {
     const [one, other] = [await bundle(here, false), await bundle(there, false)]
     expect(one).not.toBe(other)
-    expect(one).toContain(here.shim)
+    // esbuild prints a file outside the clone by its way there from the clone, which depends on where both sit.
+    expect(one).toContain(`// ${relative(here.clone, here.shim).split(sep).join('/')}/node_modules/dep/index.js`)
   })
 
   it('is the same bytes with it, and names no directory of either', async () => {
@@ -79,8 +83,8 @@ describe('a bundle built from two checkout paths', () => {
     for (const where of [here, there]) for (const dir of [where.shim, where.ports, where.clone]) expect(one).not.toContain(dir)
     expect(one).toContain('// orivon-shim/node_modules/dep/index.js')
     expect(one).toContain('"orivon-shim/node_modules/dep/index.js"(')
-    expect(one).toContain('// orivon-shim-require:orivon-shim/src/shim/thing.js')
-    expect(one).toContain('"orivon-shim-require:orivon-shim/src/shim/thing.js"(')
+    expect(one).toContain('// orivon-shim-require:src/shim/thing.js')
+    expect(one).toContain('"orivon-shim-require:src/shim/thing.js"(')
     expect(one).toContain('// orivon-ports/apps/demo/page/launch.js')
   })
 
@@ -107,6 +111,17 @@ describe('stablePaths', () => {
   it('leaves a path inside the clone as esbuild printed it', () => {
     const text = '  // node_modules/x/index.js\n  var a = 1\n'
     expect(stablePaths(text, ['node_modules/x/index.js'], { cwd, roots })).toBe(text)
+  })
+
+  it('leaves a namespaced name that is no absolute path as esbuild printed it', () => {
+    const text = '  // orivon-shim-require:src/shim/a.ts\n  var require_a = __commonJS({\n    "orivon-shim-require:src/shim/a.ts"(exports) {\n'
+    expect(stablePaths(text, ['orivon-shim-require:src/shim/a.ts'], { cwd, roots })).toBe(text)
+  })
+
+  it('writes a namespaced absolute path from its checkout', () => {
+    const input = `other:${join(shim, 'src', 'x.js')}`
+    const text = `  // ${input}\n  var require_x = __commonJS({\n    ${JSON.stringify(input)}(exports) {\n`
+    expect(stablePaths(text, [input], { cwd, roots })).toBe('  // other:orivon-shim/src/x.js\n  var require_x = __commonJS({\n    "other:orivon-shim/src/x.js"(exports) {\n')
   })
 
   it('refuses a bundle that still names a checkout, in a place no input accounts for', () => {

@@ -54,8 +54,9 @@ const NAMESPACED = /^([A-Za-z][\w-]+):(.*)$/s
 /**
  * `text`, an unminified esbuild bundle, with the path of every input that sits outside `cwd` written from the
  * checkout it is in (`orivon-ports/node_modules/x/index.js`) instead of from where that checkout is. esbuild names
- * each module twice, in the comment above it and in the key of its wrapper, and the shim's own modules are
- * named by absolute path; so the same sources made bytes that depended on the directories they were built in.
+ * each module twice, in the comment above it and in the key of its wrapper, and a plugin may name a module of
+ * its own namespace by absolute path; so the same sources made bytes that depended on the directories they were
+ * built in.
  * `inputs` are the metafile's input paths, which are what esbuild prints; `roots` are `[name, directory]`
  * pairs. An input outside `cwd` and every root throws, and so does a root still named in the result: a
  * bundle with the place it was built in left in it is not one anybody else can reproduce.
@@ -67,9 +68,12 @@ export function stablePaths (text, inputs, { cwd, roots }) {
   let stable = text
   for (const input of new Set(inputs)) {
     const namespaced = NAMESPACED.exec(input)
+    // A namespaced name that is not an absolute path names no place on this machine (the shim names its require()
+    // wrappers by their place in the package), and resolving it against the working directory would invent one.
+    if (namespaced !== null && !isAbsolute(namespaced[2])) continue
     const prefix = namespaced === null ? '' : `${namespaced[1]}:`
     const path = realOf(namespaced === null ? resolve(cwd, input) : namespaced[2])
-    if (namespaced === null ? !inside(home, path) : isAbsolute(path)) {
+    if (namespaced !== null || !inside(home, path)) {
       const root = namespaced !== null && inside(home, path) ? ['source', home] : bases.find(([, dir]) => inside(dir, path))
       if (root === undefined) { stray.push(input); continue }
       const named = `${prefix}${root[0]}/${posix(relative(root[1], path))}`
