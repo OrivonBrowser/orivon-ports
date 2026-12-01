@@ -102,7 +102,8 @@ async function bundlePage (toolsDir) {
     format: 'iife',
     target: 'es2022',
     minify: true,
-    legalComments: 'none',
+    // The licence notices of the bundled code, the Node shim's MIT notice among them, ship at the end of app.js.
+    legalComments: 'eof',
     logLevel: 'silent',
     plugins: [orivonShimPlugin(), stableBundlePaths()]
   })
