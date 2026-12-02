@@ -9,7 +9,7 @@ export const NAME = '@orivon/id-challenge'
 /** The registry every Orivon ID lives under. */
 export const PARENT = 'v1.orivonid.eth'
 /** Where a person gets an ID. */
-export const SITE = 'https://id.orivonstack.eth'
+export const SITE = 'https://id.orivon.eth'
 export const DEFAULT_MESSAGE = `Posting here needs an Orivon ID: get one at ${SITE}, give it a "bitsocial" record that holds your author address, and post under that name.`
 const MAX_MESSAGE = 500
 

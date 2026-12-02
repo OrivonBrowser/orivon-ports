@@ -19,7 +19,7 @@ const pending = (extra: Partial<Pending> = {}): Pending => ({ v: 2, origin: ORIG
 
 function responseFor (nonce: string): SignInResponse {
   const message = buildMessage({
-    domain: 'id.orivonstack.eth', address: '0xCD2a3d9F938E13CD947Ec05AbC7FE734Df8DD826', statement: 'Sign in.', uri: ORIGIN, version: '1', chainId: 1, nonce,
+    domain: 'id.orivon.eth', address: '0xCD2a3d9F938E13CD947Ec05AbC7FE734Df8DD826', statement: 'Sign in.', uri: ORIGIN, version: '1', chainId: 1, nonce,
     issuedAt: '2026-11-06T12:00:00Z', expirationTime: '2026-11-06T12:10:00Z', resources: ['orivonid:name:alice.v1.orivonid.eth#0x' + '7e'.repeat(20)]
   })
   return { v: 1, message, signature: '0x' + 'ab'.repeat(65), address: '0xCD2a3d9F938E13CD947Ec05AbC7FE734Df8DD826', names: ['alice.v1.orivonid.eth'] }
@@ -55,8 +55,9 @@ const NOT_FROM_ID = [
   ['the relying site itself', `${ORIGIN}/`],
   ['another site', 'https://evil.example/'],
   ['a look-alike of the ID site', `${ID_ORIGIN}.evil.example/`],
-  ['the ID site over http', 'http://id.orivonstack.eth/'],
-  ['the ID site on a port', 'https://id.orivonstack.eth:8443/'],
+  ['the ID site over http', 'http://id.orivon.eth/'],
+  ['the ID site on a port', 'https://id.orivon.eth:8443/'],
+  ['the ID site under any name but its one', 'https://id.orivonstack.eth/'],
   ['something that is not a URL', 'null']
 ] as const
 

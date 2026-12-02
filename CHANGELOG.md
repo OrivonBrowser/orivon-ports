@@ -202,6 +202,10 @@ All notable changes to this repository are recorded here. The format follows
   `stableBundlePaths()` names the shim's files `orivon-shim/...`, so the module comments of each such bundle read
   differently and a rebuild is a new build. `Build attested` clones no orivon-mvp checkout, has no `mvp-ref` input,
   and its summary names the `@orivon/shim` the lockfile pins.
+- `apps/id/`: Orivon ID is served as `id.orivon.eth`, and every sign-in message names that as its domain. The
+  verifier and the bridge page accept that one name and no other, so a relying site serves the current `site/sdk/`,
+  and a sign-in made for another domain is made again. The manifest `id` is unchanged.
+- `apps/bitsocial-node/`: the Orivon ID challenge's refusal message and its listing send people to `id.orivon.eth`.
 - `apps/id/`: Orivon ID's sign-in is protocol version 2, which does not interoperate with version 1. The relying
   site keeps its request in its own storage and hands it to the ID site through a fixed bridge page of its own
   (`site/sdk/bridge.html`, served under a content policy), so a link carries only the audience, and the ID site

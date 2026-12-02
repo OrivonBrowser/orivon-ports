@@ -2,7 +2,7 @@
 
 A Web3site (the relying site) asks a person to prove, in one signature, which Orivon ID usernames
 (`<label>.v1.orivonid.eth`) their Ethereum address holds, and optionally to delegate a key it can
-check later requests against. The person answers on the ID site, `https://id.orivonstack.eth`. The
+check later requests against. The person answers on the ID site, `https://id.orivon.eth`. The
 proof is an EIP-4361 message signed by the person's wallet; the relying site checks it against the
 chain, with no server of Orivon's in between. The relying site keeps its request in its own storage in
 the person's browser and hands it to the ID site through one page of its own, the bridge, so no link
@@ -26,7 +26,7 @@ The sign-in is five navigations of one tab, R being the relying site and ID the 
 that is blocked) and navigates the tab to
 
 ```
-https://id.orivonstack.eth/#/connect?v=2&aud=<audience>
+https://id.orivon.eth/#/connect?v=2&aud=<audience>
 ```
 
 where `<audience>` is percent-encoded as `encodeURIComponent` does. The kept request is
@@ -54,8 +54,8 @@ that a person reads at a glance. The ID site answers a link with `v=1` with "Thi
 **The confirmation.** The bridge page sends the person back with
 
 ```
-https://id.orivonstack.eth/#/connect?v=2&c=<challenge>&nonce=<nonce>[&state=<state>][&delegate=<key>&ttl=<seconds>]
-https://id.orivonstack.eth/#/connect?v=2&c=<challenge>&none=1
+https://id.orivon.eth/#/connect?v=2&c=<challenge>&nonce=<nonce>[&state=<state>][&delegate=<key>&ttl=<seconds>]
+https://id.orivon.eth/#/connect?v=2&c=<challenge>&none=1
 ```
 
 built from the kept request alone, by the bridge page of section 4. Values are percent-encoded as `encodeURIComponent` does. A field appears once.
@@ -134,7 +134,7 @@ One EIP-4361 message, signed as an EIP-191 personal message over its UTF-8 bytes
 no final line feed, no scheme before the domain, and no `Not Before` or `Request ID` line:
 
 ```
-id.orivonstack.eth wants you to sign in with your Ethereum account:
+id.orivon.eth wants you to sign in with your Ethereum account:
 {address}
 
 {statement}
@@ -152,7 +152,7 @@ Resources:
 
 | Field | Value |
 |---|---|
-| domain | `id.orivonstack.eth`: the page that asks for the signature |
+| domain | `id.orivon.eth`: the page that asks for the signature |
 | address | the signer, EIP-55 exactly as the checksum spells it |
 | URI | the audience origin, as in section 1 (no path) |
 | Version, Chain ID | `1`, `1` |
@@ -195,7 +195,7 @@ only if writing the fields it holds gives the same text byte for byte.
 A filled example, with a key (the address is the EIP-712 example's "Cow"; the key is any P-256 point):
 
 ```
-id.orivonstack.eth wants you to sign in with your Ethereum account:
+id.orivon.eth wants you to sign in with your Ethereum account:
 0xCD2a3d9F938E13CD947Ec05AbC7FE734Df8DD826
 
 Let https://app.example.org act as you, with its own key, until expiry. It sees your usernames.
@@ -219,7 +219,7 @@ unchanged. It has `<meta name="referrer" content="unsafe-url">`, loads one SDK m
 frame. It runs as the relying site in the person's browser, so it reads the request the site kept. Two visits:
 
 *From the ID site, with `?c=<challenge>`* (nothing else in the query). It goes on only when `document.referrer`
-is the ID site's origin (`https://id.orivonstack.eth`) and `c` is 32 of `A-Za-z0-9`. It reads `orivonid.pending`: when there
+is the ID site's origin (`https://id.orivon.eth`) and `c` is 32 of `A-Za-z0-9`. It reads `orivonid.pending`: when there
 is none, it is older than an hour, it is not for this origin or its fields do not pass the bounds of section 1, it navigates,
 replacing the visit in the history, to the confirmation with `&none=1`; otherwise to the confirmation with exactly the
 kept `nonce`, `state`, `key` (as `delegate`) and `ttl`.
@@ -267,7 +267,7 @@ In this order. A step that fails ends the check with the name given; none is ski
 |---|---|---|
 | 1 | The answer is exactly the object of section 4 (members, types, EIP-55 address, 65-byte signature, names under `.v1.orivonid.eth`, at most 16) | `malformedResponse` |
 | 2 | The message is a valid EIP-4361 message in the one written form | `malformedMessage` |
-| 3 | No scheme, and domain is `id.orivonstack.eth` | `wrongDomain` |
+| 3 | No scheme, and domain is `id.orivon.eth` | `wrongDomain` |
 | 4 | URI equals this site's own origin | `wrongAudience` |
 | 5 | Chain ID is 1 | `wrongChain` |
 | 6 | Nonce equals the one stored for the request | `wrongNonce` |

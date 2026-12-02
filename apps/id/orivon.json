@@ -2,8 +2,8 @@
   "orivonApiVersion": 0,
   "id": "eth.orivonstack.id",
   "name": "Orivon ID",
-  "version": "0.2.4",
-  "domain": "id.orivonstack.eth",
+  "version": "0.2.5",
+  "domain": "id.orivon.eth",
   "entry": "index.html",
   "consentGranularity": "per-capability",
   "capabilities": {
