@@ -1,5 +1,7 @@
 // What a file under apps/ may be. Separate from check-no-upstream.ts so the
 // rule can be tested without the gate running on import.
+import { isSite } from '../src/recipe.ts'
+import type { Recipe } from '../src/recipe.ts'
 
 /**
  * Everything a port is allowed to be. It is an allowlist rather than a
@@ -140,6 +142,15 @@ const NODE_FILE = /^apps\/[a-z0-9-]+\/node\/(?:[a-z0-9-]+\/)*(?:[a-z0-9-]+\.js|p
 const NODE_TEST_SUPPORT = /^apps\/[a-z0-9-]+\/node\/test\/support\/[a-z0-9-]+\.ts$/
 /** A package of ours kept in `node/` (`node/orivon-<name>/`, a challenge the Worker bundles) carries its own licence notice, which is plain text of ours with no extension. */
 const NODE_PACKAGE_LICENCE = /^apps\/[a-z0-9-]+\/node\/orivon-[a-z0-9-]+\/LICENSE$/
+
+/**
+ * Each site's own folder as a repository path, the `sites` of `isAllowedAppFile`. It is the
+ * `site` field whether or not the recipe has a `build`: with one, the folder is the source
+ * and stays admitted, and what the build writes is a folder no rule here admits.
+ */
+export function declaredSites (recipes: readonly Recipe[]): string[] {
+  return recipes.filter(isSite).map((recipe) => `apps/${recipe.id}/${recipe.site}`)
+}
 
 /** `sites` holds each site directory as a repository path, e.g. `apps/x/site`. */
 export function isAllowedAppFile (path: string, sites: readonly string[]): boolean {

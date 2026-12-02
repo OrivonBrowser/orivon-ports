@@ -5,7 +5,7 @@ import { composeBridgeFor } from './bridge/compose.ts'
 import { declareBundle, MANIFEST, WEBSITE_MANIFEST } from './declare.ts'
 import { assertHostAgnostic } from './portable.ts'
 import { isTracked, portsCommit, withSource } from './provenance.ts'
-import { iconMimeType, iconTarget, isSite } from './recipe.ts'
+import { iconMimeType, iconTarget, isSite, siteServedDir } from './recipe.ts'
 import { portProblemUrl, reportName, withSupport } from './report-url.ts'
 import type { BridgeSpec, Recipe, RecipeDirs } from './recipe.ts'
 
@@ -277,7 +277,7 @@ async function copyIcon (id: string, icon: string, dirs: RecipeDirs, out: string
 }
 
 export async function prepareApp (recipe: Recipe, dirs: RecipeDirs, options: PrepareOptions = {}): Promise<string> {
-  const built = isSite(recipe) ? join(dirs.recipe, recipe.site) : join(dirs.source, recipe.build.output)
+  const built = isSite(recipe) ? join(dirs.recipe, siteServedDir(recipe)) : join(dirs.source, recipe.build.output)
   const out = dirs.static
 
   await rm(out, { recursive: true, force: true })
