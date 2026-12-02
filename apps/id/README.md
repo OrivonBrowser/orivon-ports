@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| Version | 0.2.4 |
+| Version | 0.2.5 |
 | Source | This directory: [`recipe.json`](recipe.json), [`orivon.json`](orivon.json), [`site/`](site/) |
 | Licence | This repository's, [AGPL-3.0-only](../../LICENSE) |
 | In another browser | Search, registration and My IDs work there when a wallet extension is installed (`window.ethereum`); signing in to a site works in Chromium-based browsers, and stops safely where a browser trims cross-site referrers. Reading names needs no wallet inside Orivon. |
