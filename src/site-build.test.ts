@@ -14,17 +14,16 @@ import type { RecipeDirs } from './recipe.ts'
 // A site with a `build`, end to end: through Vite as docs/recipe-format.md configures it, and
 // through the command line, which is where a person meets it.
 
-const VITE = join(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js')
 const PAGE = (script: string): string => `<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8"><title>Demo</title><link rel="stylesheet" href="./style.css"></head>\n<body><p id="out"></p><script type="module" src="${script}"></script></body>\n</html>\n`
 
 let base: string
 let dirs: RecipeDirs
 
-/** The Vite config the recipe format shows, taken from that page, so the page and what runs cannot differ. */
-async function documentedViteConfig (): Promise<string> {
+/** The js block of docs/recipe-format.md that holds `marker`: what the page shows is what runs, so the two cannot differ. */
+async function documented (marker: string): Promise<string> {
   const page = await readFile(join(REPO_ROOT, 'docs', 'recipe-format.md'), 'utf8')
-  const found = [...page.matchAll(/```js\n([\s\S]*?)```/g)].map((match) => match[1] ?? '').find((code) => code.includes('rollupOptions'))
-  if (found === undefined) throw new Error('docs/recipe-format.md shows no Vite config (a js block naming rollupOptions)')
+  const found = [...page.matchAll(/```js\n([\s\S]*?)```/g)].map((match) => match[1] ?? '').find((code) => code.includes(marker))
+  if (found === undefined) throw new Error(`docs/recipe-format.md shows no js block holding ${marker}`)
   return found
 }
 
@@ -48,12 +47,29 @@ beforeEach(async () => {
 })
 afterEach(async () => { await rm(base, { recursive: true, force: true }) })
 
-describe('a site built with the Vite config of docs/recipe-format.md', () => {
-  const command = `${shellQuote(process.execPath)} ${shellQuote(VITE)} build --config vite.config.mjs`
+// The app sits under this checkout's `out/`, so the script's `import 'vite'` resolves to the copy vitest installs, as
+// it does from an app directory in `apps/`.
+describe('a site built by the script and the Vite config of docs/recipe-format.md', () => {
+  const command = `${shellQuote(process.execPath)} build/vite.mjs`
+  let appBase: string
+
+  async function writeBuild (): Promise<void> {
+    await writeSite(dirs.recipe)
+    await mkdir(join(dirs.recipe, 'build'), { recursive: true })
+    await writeFile(join(dirs.recipe, 'vite.config.mjs'), await documented('rollupOptions'))
+    await writeFile(join(dirs.recipe, 'build', 'vite.mjs'), await documented("from 'vite'"))
+  }
+
+  beforeEach(async () => {
+    await mkdir(OUT_DIR, { recursive: true })
+    appBase = await mkdtemp(join(OUT_DIR, 'site-vite-'))
+    dirs = { recipe: join(appBase, 'demo'), source: join(appBase, 'unused', 'source'), static: join(appBase, 'static') }
+    await mkdir(dirs.recipe, { recursive: true })
+  })
+  afterEach(async () => { await rm(appBase, { recursive: true, force: true }) })
 
   it('is bundled into a tree that needs no inline script and no absolute URL, and prepare serves that tree', async () => {
-    await writeSite(dirs.recipe)
-    await writeFile(join(dirs.recipe, 'vite.config.mjs'), await documentedViteConfig())
+    await writeBuild()
     const recipe = parseRecipe({ id: 'demo', name: 'Demo', port: 8890, site: 'site', build: { command, output: 'dist' }, manifest: 'orivon.json' }, 'recipe.json')
     if (!isSite(recipe)) throw new Error('the test recipe is a site')
 
@@ -81,8 +97,7 @@ describe('a site built with the Vite config of docs/recipe-format.md', () => {
   })
 
   it('builds the same files twice, so a published tree is the one a rebuild makes', async () => {
-    await writeSite(dirs.recipe)
-    await writeFile(join(dirs.recipe, 'vite.config.mjs'), await documentedViteConfig())
+    await writeBuild()
     const recipe = parseRecipe({ id: 'demo', name: 'Demo', port: 8890, site: 'site', build: { command, output: 'dist' }, manifest: 'orivon.json' }, 'recipe.json')
     if (!isSite(recipe)) throw new Error('the test recipe is a site')
     const bundleHash = async (): Promise<string> => {

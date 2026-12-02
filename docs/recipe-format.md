@@ -299,7 +299,7 @@ rather than one per module, and the manifest lists those few. Put a `build` besi
   "name": "Demo",
   "port": 8890,
   "site": "site",
-  "build": { "command": "npx vite build --config vite.config.mjs", "output": "dist" },
+  "build": { "command": "node build/vite.mjs", "output": "dist" },
   "manifest": "orivon.json"
 }
 ```
@@ -307,7 +307,7 @@ rather than one per module, and the manifest lists those few. Put a `build` besi
 | Field | What it is |
 |---|---|
 | `site` | Still the source: the folder of hand-written files that `check:no-upstream` admits (`.html`, `.css`, `.js`, `.svg`). It is no longer what is served |
-| `build.command` | POSIX `sh` command, run in the app directory (`apps/<id>/`). `{recipe}` names that directory, quoted. The only other field of `build` is `output`: a second command is written in the first |
+| `build.command` | POSIX `sh` command, run in the app directory (`apps/<id>/`), that bundles with any bundler the checkout installs. `{recipe}` names that directory, quoted. The only other field of `build` is `output`: a second command is written in the first |
 | `build.output` | Where the command writes, relative to the app directory. Preparing, serving, hashing and publishing use it in place of `site`, and `entry` is read from it |
 
 `build.output` is emptied before every build, so it must be a directory below the app directory: not the
@@ -320,8 +320,9 @@ changed checkout carries no `source.portsCommit`.
 `run`, `build` and `release` build the site every time, then prepare it; `serve` builds nothing and serves the
 tree already prepared. A site with no `build` is served from `site` exactly as before.
 
-**Vite.** This repository pins `vite` as a development dependency, so `npx vite` works in an app directory
-after `npm ci`. A minimal `vite.config.mjs` beside the recipe, for a site of two pages:
+**An example with Vite.** Vite is installed in this checkout as a dependency of vitest, so a script in the app
+directory can `import 'vite'` and call its `build()`; this repository does not list it as a dependency of its own.
+A minimal `vite.config.mjs` beside the recipe, for a site of two pages:
 
 ```js
 import { fileURLToPath } from 'node:url'
@@ -353,12 +354,20 @@ export default {
 - `base: './'` writes every URL relative to its page, so the tree works at a host's root and under an IPFS gateway's
   `/ipfs/<cid>/`, as `prepare`'s own tags do.
 - `publicDir: false` copies nothing from a `public/` folder: a file of the site is one the page names.
-- `minify: false` keeps the output readable for review. It also means esbuild is never loaded, which matters here:
-  this repository pins esbuild 0.25.12, outside the range Vite 8 lists for its optional esbuild peer, so `.npmrc` sets
-  `legacy-peer-deps` for `npm install` and `npm ci` to accept the tree.
+- `minify: false` keeps the output readable for review.
 - `modulePreload: { polyfill: false }` leaves out the inline script Vite adds to every page, which an app's content
   security policy refuses.
 - `rollupOptions.input` names one entry per HTML page. A page not listed there is not built.
+
+The recipe's `build.command` runs a small script, `apps/<id>/build/vite.mjs`, which calls Vite's `build()` with
+that config. `check:no-upstream` admits a `.mjs` file in `build/`, flat, and a `*config.mjs` beside the recipe:
+
+```js
+import { build } from 'vite'
+import config from '../vite.config.mjs'
+
+await build({ ...config, configFile: false })
+```
 
 ## When the fields are not enough
 

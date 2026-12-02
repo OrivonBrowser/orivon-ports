@@ -12,9 +12,9 @@ All notable changes to this repository are recorded here. The format follows
   published. `site` stays the source folder, which `check:no-upstream` still admits; `build.command` runs in the
   app directory, and `build.output`, a directory below it that is neither the site folder nor holds it, is what
   `prepare`, `serve`, `hash` and `release` use in place of `site`. A site with no `build` is served as before.
-  `vite` is pinned as a development dependency, and `docs/recipe-format.md` shows a minimal config for a site:
-  relative URLs, no minifying, no module-preload polyfill (an inline script), one input per page. `.npmrc` sets
-  `legacy-peer-deps`, because Vite 8's optional esbuild peer is outside the esbuild this repository pins.
+  `docs/recipe-format.md` shows a minimal Vite config for a site (relative URLs, no minifying, no module-preload
+  polyfill, which is an inline script, one input per page) and a small script that calls Vite's `build()` with it.
+  Vite comes with vitest; nothing is added to `package.json`.
 - `apps/bitsocial-node/`: Bitsocial Node, a full Bitsocial node that runs in Orivon. A Worker the page starts runs
   pkc-js 0.0.132's RPC server over Orivon's own IPFS node, through `node/kubo/`, a layer in plain JavaScript that
   answers kubo's HTTP RPC from that node (a mutable file system, the gateway pkc-js reads IPNS records from). The
