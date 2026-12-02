@@ -11,7 +11,8 @@ All notable changes to this repository are recorded here. The format follows
 - A `site` recipe may carry a `build`, so a site written as many ES modules is bundled before it is served and
   published. `site` stays the source folder, which `check:no-upstream` still admits; `build.command` runs in the
   app directory, and `build.output`, a directory below it that is neither the site folder nor holds it, is what
-  `prepare`, `serve`, `hash` and `release` use in place of `site`. A site with no `build` is served as before.
+  `prepare`, `serve`, `hash` and `release` use in place of `site`; one that holds a tracked file is refused rather than
+  emptied. A site with no `build` is served as before.
   `docs/recipe-format.md` shows a minimal Vite config for a site (relative URLs, no minifying, no module-preload
   polyfill, which is an inline script, one input per page) and a small script that calls Vite's `build()` with it.
   Vite comes with vitest; nothing is added to `package.json`.

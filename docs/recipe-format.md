@@ -306,19 +306,20 @@ rather than one per module, and the manifest lists those few. Put a `build` besi
 
 | Field | What it is |
 |---|---|
-| `site` | Still the source: the folder of hand-written files that `check:no-upstream` admits (`.html`, `.css`, `.js`, `.svg`). It is no longer what is served |
+| `site` | The source the build reads: the folder of hand-written files that `check:no-upstream` admits (`.html`, `.css`, `.js`, `.svg`). It is not served |
 | `build.command` | POSIX `sh` command, run in the app directory (`apps/<id>/`), that bundles with any bundler the checkout installs. `{recipe}` names that directory, quoted. The only other field of `build` is `output`: a second command is written in the first |
 | `build.output` | Where the command writes, relative to the app directory. Preparing, serving, hashing and publishing use it in place of `site`, and `entry` is read from it |
 
 `build.output` is emptied before every build, so it must be a directory below the app directory: not the
 app directory itself, and not the site folder, a folder that holds it or one inside it. The recipe is
-rejected otherwise, naming the field. It is a build product, never tracked: `check:no-upstream` admits no
+rejected otherwise, naming the field. A folder that holds a file this repository tracks, such as `build/` with
+the build's own script, is refused when the build runs rather than emptied. It is a build product, never tracked: `check:no-upstream` admits no
 file there, so a committed bundle fails it. Name it `dist`, which `.gitignore` already ignores; any other name
 needs a line there, because an untracked folder makes the checkout count as changed, and a tree prepared from a
 changed checkout carries no `source.portsCommit`.
 
 `run`, `build` and `release` build the site every time, then prepare it; `serve` builds nothing and serves the
-tree already prepared. A site with no `build` is served from `site` exactly as before.
+tree already prepared. A site with no `build` is served from `site` itself.
 
 **An example with Vite.** Vite is installed in this checkout as a dependency of vitest, so a script in the app
 directory can `import 'vite'` and call its `build()`; this repository does not list it as a dependency of its own.

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import { buildApp, buildSite, outputDirectory } from './build.ts'
 import { isSite, parseRecipe } from './recipe.ts'
 import type { PortRecipe, RecipeDirs, SiteRecipe } from './recipe.ts'
@@ -128,6 +130,22 @@ describe('buildSite', () => {
     await buildSite(siteFor({ command: 'test ! -e dist/stale.js && mkdir -p dist && echo ok > dist/index.html', output: 'dist' }), dirs)
     await expect(stat(join(dirs.recipe, 'dist', 'stale.js'))).rejects.toThrow(/ENOENT/)
     expect(await readFile(join(dirs.recipe, 'src', 'index.html'), 'utf8')).toBe('<html>source</html>')
+  })
+
+  // The app directory sits in this repository: a folder of tracked files named as the output is refused, not emptied.
+  it('refuses an output folder that holds a tracked file, and empties one that holds only untracked files', async () => {
+    const git = promisify(execFile)
+    await git('git', ['init', '-q', dirs.recipe])
+    await mkdir(join(dirs.recipe, 'build'), { recursive: true })
+    await writeFile(join(dirs.recipe, 'build', 'vite.mjs'), 'script')
+    await git('git', ['-C', dirs.recipe, 'add', 'build/vite.mjs'])
+    await expect(buildSite(siteFor({ command: 'true', output: 'build' }), dirs)).rejects.toThrow(/build\.output "build" holds build\/vite\.mjs, a file this repository tracks/)
+    expect(await readFile(join(dirs.recipe, 'build', 'vite.mjs'), 'utf8')).toBe('script')
+
+    await mkdir(join(dirs.recipe, 'dist'), { recursive: true })
+    await writeFile(join(dirs.recipe, 'dist', 'stale.js'), 'old')
+    await buildSite(siteFor({ command: 'mkdir -p dist && echo ok > dist/index.html', output: 'dist' }), dirs)
+    await expect(stat(join(dirs.recipe, 'dist', 'stale.js'))).rejects.toThrow(/ENOENT/)
   })
 
   it('runs nothing for a site with no build', async () => {

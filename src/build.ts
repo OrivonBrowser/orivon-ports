@@ -1,10 +1,14 @@
+import { execFile } from 'node:child_process'
 import { access, rm } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { promisify } from 'node:util'
 import type { PortRecipe, RecipeDirs, SiteRecipe } from './recipe.ts'
 import { expandTokens } from './recipe.ts'
 import { run } from './exec.ts'
 import { markBuilt } from './build-dir.ts'
 import { recipeDigest, writeState } from './state.ts'
+
+const execFileAsync = promisify(execFile)
 
 /**
  * Where the build writes, which `buildApp` deletes before every build. Only a
@@ -68,15 +72,31 @@ export async function buildApp (recipe: PortRecipe, dirs: RecipeDirs): Promise<v
   })
 }
 
+/** The first file git tracks under `dir`, or undefined: none, or `appDir` is in no git checkout. */
+async function trackedFileUnder (appDir: string, dir: string): Promise<string | undefined> {
+  try {
+    const { stdout } = await execFileAsync('git', ['-C', appDir, 'ls-files', '-z', '--', relative(appDir, dir)])
+    return stdout.split('\0').find((file) => file !== '')
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * A site's own build, for one written as many modules: its command runs in the
  * app directory and writes `build.output`, which is emptied first like a port's.
- * There is no clone and no build state to record: a site is prepared on every
- * run, so nothing here is compared with a later one.
+ * Unlike a port's, that directory sits in this repository, so one holding a
+ * tracked file (the build's own script in `build/`, a test) is refused rather
+ * than emptied. There is no clone and no build state to record: a site is
+ * prepared on every run, so nothing here is compared with a later one.
  */
 export async function buildSite (recipe: SiteRecipe, dirs: RecipeDirs): Promise<void> {
   if (recipe.build === undefined) return
   const output = outputDirectory(dirs.recipe, recipe.build.output, recipe.id, 'app directory')
+  const tracked = await trackedFileUnder(dirs.recipe, output)
+  if (tracked !== undefined) {
+    throw new Error(`[${recipe.id}] build.output "${recipe.build.output}" holds ${tracked}, a file this repository tracks -- it is emptied before every build, so name a folder only the build writes, such as dist`)
+  }
   await rm(output, { recursive: true, force: true })
   await run(expandTokens(recipe.build.command, dirs), dirs.recipe, recipe.id)
   await requireEntry(recipe.id, output, recipe.entry, 'the app directory')

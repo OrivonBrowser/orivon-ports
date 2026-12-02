@@ -431,7 +431,7 @@ describe('prepareApp', () => {
     await expect(readFile(join(dirs.recipe, 'dist', 'index.html'), 'utf8')).resolves.not.toContain('orivon-manifest')
   })
 
-  it('serves the site folder when the recipe has no build, as before', async () => {
+  it('serves the site folder when the recipe has no build', async () => {
     await mkdir(join(dirs.recipe, 'src'), { recursive: true })
     await mkdir(join(dirs.recipe, 'dist'), { recursive: true })
     await writeFile(join(dirs.recipe, 'src', 'index.html'), '<html><head></head><body></body></html>')
