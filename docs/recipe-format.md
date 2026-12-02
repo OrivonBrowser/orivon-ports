@@ -2,8 +2,9 @@
 
 One file per app. For a port it says where the app is, at which commit, how to build it, and
 what to add so the result is an Orivon app. `orivon-port new <id>` writes a filled-in skeleton
-for a port. An app written in this repository has no upstream and no build, and its recipe
-names the directory it is served from instead: see [A `site` recipe](#a-site-recipe).
+for a port. An app written in this repository has no upstream, and its recipe names the directory
+it is served from instead, with a build of its own only when it is written as many modules: see
+[A `site` recipe](#a-site-recipe).
 
 Every rejection names the field, so a wrong recipe tells you which line to fix.
 
@@ -15,7 +16,7 @@ Every rejection names the field, so a wrong recipe tells you which line to fix.
 | `name` | yes | What a person calls the app |
 | `port` | yes | 1024–65535. **One origin per app** — a grant attaches to the origin, so two apps on one port would share permissions. `check:pinned` rejects a duplicate |
 | `eth` | no | A development `.eth` name — lowercase labels plus `.eth`, e.g. `freetube.orivonstack.eth`. An app whose manifest names a `domain` takes that name here (`check:manifest` fails otherwise), because a Web3 Score provider's judged level counts only at the manifest's `domain`: under any other name the app in development shows a different level from its published build. This is not name resolution: it is a name `orivon-port names` steers at the app's own port, and while the shell honours it, it shadows the real ENS name of the same spelling. Session-scoped like any plain-`http` grant — see the app's own README. `check:pinned` rejects a duplicate the same way it rejects a duplicate port. Steered with `--host-resolver-rules`, not a PAC — a `file://` PAC url did not take effect against a real Electron 44 window in testing, while `--host-resolver-rules` reached both the default session and a partitioned one identically. **The name resolves to nothing until the shell is launched with `ORIVON_ETH_NAMES_FILE` set** — [`README.md`](../README.md)'s "Opening it by name instead of by port" has the exact command; there is no default, and nothing infers it |
-| `site` | no | An app written in this repository: the directory, relative to the app directory, that is served as it is. It replaces `upstream` and `build`, and cannot sit beside any field that fetches, builds or patches something. See [A `site` recipe](#a-site-recipe) |
+| `site` | no | An app written in this repository: the directory, relative to the app directory, that is served as it is, or, beside a `build`, the source that build reads. It replaces `upstream`, and cannot sit beside any field that fetches or patches something. See [A `site` recipe](#a-site-recipe) |
 | `upstream.repo` | yes, for a port | An `https://` git URL |
 | `upstream.ref` | yes, for a port | A **full 40-character commit sha**. A branch or tag makes the build unreproducible, so it is rejected |
 | `upstream.licence` | yes, for a port | SPDX id, from the allowlist in `scripts/check-licences.ts`. A licence not on that list needs a person to decide, and adding it is that decision being recorded |
@@ -23,11 +24,11 @@ Every rejection names the field, so a wrong recipe tells you which line to fix.
 | `upstream.prerelease` | no | `true` when upstream publishes its releases marked pre-release (FreeTube marks every release `-beta` that way), so the release watcher counts those; without it a pre-release is skipped. Drafts are never counted |
 | `upstream.library` | no | `true` when upstream is a library that an app written in this repository is built on, not the app itself: TorSocks is a page and a daemon written here, built on Arti. Such an app has no official build, so its hint names none (`hint.officialUrl` is refused beside it) and calls it no community build. The pin, the build and the release watcher work as for any port |
 | `install` | no | POSIX `sh` command run in the source tree before the build |
-| `build.command` | yes, for a port | POSIX `sh` command run in the source tree |
-| `build.output` | yes, for a port | Where the build writes, relative to the source root |
-| `build.also` | no | Further commands, run in order after the build |
+| `build.command` | yes, for a port | POSIX `sh` command run in the source tree. Beside `site`, run in the app directory |
+| `build.output` | yes, for a port | Where the build writes, relative to the source root. Beside `site`, relative to the app directory |
+| `build.also` | no | Further commands, run in order after the build. Not beside `site` |
 | `manifest` | yes | Path to the Orivon manifest, relative to the app directory |
-| `entry` | no | The HTML document inside `build.output`. Default `index.html` |
+| `entry` | no | The HTML document inside `build.output`, or inside `site` for a site with no `build`. Default `index.html` |
 | `bridge.members` | no | The member declaration, relative to the app directory. The executor composes it into the served bridge — [`src/bridge/README.md`](../src/bridge/README.md) |
 | `bridge.file` | no | The app's own bridge members. With `members`, it supplies the `hand` members and is spliced into the composed script; without it, it is a complete bridge script copied as it is. Required when any global declares a `hand` member |
 | `extraFiles` | no | `[{ from, to }]` — `from` is relative to the source tree, `to` to the served tree |
@@ -270,12 +271,13 @@ recipe has no `upstream` and no `build`:
 }
 ```
 
-`run` and `build` skip the clone and the build and go straight to `prepare`, which copies
+`run` and `build` skip the clone and go straight to `prepare` (after the site's own build, when it has
+one: see [A site written as many modules](#a-site-written-as-many-modules)), which copies
 `apps/<id>/<site>/` into the served tree and adds the manifest, the discovery hint and the Orivon
 hint, exactly as it does for a port. It prepares the tree again on every run, because a copy is cheap and there is
 no ref to compare against. `fetch` refuses a site.
 
-`install`, `build`, `bridge`, `extraFiles`, `hooks` and `icon` are rejected beside `site`, and so is `hint.officialUrl`. The page is
+`upstream`, `install`, `bridge`, `extraFiles`, `hooks` and `icon` are rejected beside `site`, and so is `hint.officialUrl`. The page is
 ours, so a change it needs goes into the page itself, and it calls `orivon.*` directly rather
 than through a bridge. `check:licences` skips a site, since there is no third-party licence to
 state, and `check:no-upstream` admits only `.html`, `.css`, `.js` and `.svg` files under the
@@ -285,6 +287,88 @@ source `apps/explore/UPSTREAM.md` records.
 
 A site's unit tests live in `apps/<id>/test/<name>.test.ts`, beside `site/` rather than in it, so
 they are never served or published; `check:no-upstream` admits that one shape there.
+
+### A site written as many modules
+
+A site written as many ES modules is bundled before it is served, so the browser fetches a few files
+rather than one per module, and the manifest lists those few. Put a `build` beside `site`:
+
+```json
+{
+  "id": "demo",
+  "name": "Demo",
+  "port": 8890,
+  "site": "site",
+  "build": { "command": "node build/vite.mjs", "output": "dist" },
+  "manifest": "orivon.json"
+}
+```
+
+| Field | What it is |
+|---|---|
+| `site` | The source the build reads: the folder of hand-written files that `check:no-upstream` admits (`.html`, `.css`, `.js`, `.svg`). It is not served |
+| `build.command` | POSIX `sh` command, run in the app directory (`apps/<id>/`), that bundles with any bundler the checkout installs. `{recipe}` names that directory, quoted. The only other field of `build` is `output`: a second command is written in the first |
+| `build.output` | Where the command writes, relative to the app directory. Preparing, serving, hashing and publishing use it in place of `site`, and `entry` is read from it |
+
+`build.output` is emptied before every build, so it must be a directory below the app directory: not the
+app directory itself, and not the site folder, a folder that holds it or one inside it. The recipe is
+rejected otherwise, naming the field. A folder that holds a file this repository tracks, such as `build/` with
+the build's own script, is refused when the build runs rather than emptied. It is a build product, never tracked: `check:no-upstream` admits no
+file there, so a committed bundle fails it. Name it `dist`, which `.gitignore` already ignores; any other name
+needs a line there, because an untracked folder makes the checkout count as changed, and a tree prepared from a
+changed checkout carries no `source.portsCommit`.
+
+`run`, `build` and `release` build the site every time, then prepare it; `serve` builds nothing and serves the
+tree already prepared. A site with no `build` is served from `site` itself.
+
+**An example with Vite.** Vite is installed in this checkout as a dependency of vitest, so a script in the app
+directory can `import 'vite'` and call its `build()`; this repository does not list it as a dependency of its own.
+A minimal `vite.config.mjs` beside the recipe, for a site of two pages:
+
+```js
+import { fileURLToPath } from 'node:url'
+
+const here = (path) => fileURLToPath(new URL(path, import.meta.url))
+
+/** @type {import('vite').UserConfig} */
+export default {
+  root: here('./site'),
+  base: './',
+  publicDir: false,
+  build: {
+    outDir: here('./dist'),
+    emptyOutDir: true,
+    minify: false,
+    modulePreload: { polyfill: false },
+    rollupOptions: {
+      input: {
+        index: here('./site/index.html'),
+        settings: here('./site/settings.html')
+      }
+    }
+  }
+}
+```
+
+- `root` is the site folder, and `outDir` is written as a path of its own because Vite reads a relative one from `root`,
+  which would put the bundle inside the source.
+- `base: './'` writes every URL relative to its page, so the tree works at a host's root and under an IPFS gateway's
+  `/ipfs/<cid>/`, as `prepare`'s own tags do.
+- `publicDir: false` copies nothing from a `public/` folder: a file of the site is one the page names.
+- `minify: false` keeps the output readable for review.
+- `modulePreload: { polyfill: false }` leaves out the inline script Vite adds to every page, which an app's content
+  security policy refuses.
+- `rollupOptions.input` names one entry per HTML page. A page not listed there is not built.
+
+The recipe's `build.command` runs a small script, `apps/<id>/build/vite.mjs`, which calls Vite's `build()` with
+that config. `check:no-upstream` admits a `.mjs` file in `build/`, flat, and a `*config.mjs` beside the recipe:
+
+```js
+import { build } from 'vite'
+import config from '../vite.config.mjs'
+
+await build({ ...config, configFile: false })
+```
 
 ## When the fields are not enough
 

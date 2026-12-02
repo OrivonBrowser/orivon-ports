@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { spawn } from 'node:child_process'
 import type { Server } from 'node:http'
 import { appOfManifestId, listAppIds, loadAllRecipes, loadRecipe } from './apps.ts'
-import { buildApp } from './build.ts'
+import { buildApp, buildSite } from './build.ts'
 import { builtHere, lockBuildDir, strayCloneNotice } from './build-dir.ts'
 import { DDOC, declareBundle } from './declare.ts'
 import { clonedRef, fetchApp } from './fetch.ts'
@@ -98,9 +98,11 @@ async function ensureBuilt (recipe: Recipe, argv: readonly string[]): Promise<vo
   try {
     const dirs = dirsFor(recipe.id)
     const orivonHint = !flag(argv, 'no-orivon-hint')
-    // A site is a copy of files in this repository, so it is prepared every
-    // time: there is no ref to compare, and a stale tree is the one failure.
+    // A site is a copy of files in this repository, or the output of its own
+    // build, so it is built (when it has a build) and prepared every time:
+    // there is no ref to compare, and a stale tree is the one failure.
     if (isSite(recipe)) {
+      await buildSite(recipe, dirs)
       await prepare(recipe, dirs, orivonHint)
       return
     }

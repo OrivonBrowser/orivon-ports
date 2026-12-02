@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseRecipe, expandTokens, iconMimeType, iconTarget, isSite, RecipeError } from './recipe.ts'
+import { parseRecipe, expandTokens, iconMimeType, iconTarget, isSite, RecipeError, siteServedDir } from './recipe.ts'
 
 const VALID = {
   id: 'freetube',
@@ -13,6 +13,16 @@ const VALID = {
   build: { command: 'npx webpack', output: 'dist/orivon-electron-web' },
   manifest: 'orivon.json'
 }
+
+// What a site never has: nothing to fetch, nothing to patch. A site's own `build` is not among them.
+const PORT_ONLY = [
+  ['upstream', VALID.upstream],
+  ['install', 'npm ci'],
+  ['bridge', { file: 'bridge/b.js' }],
+  ['extraFiles', []],
+  ['hooks', 'hooks.mjs'],
+  ['icon', 'icon.png']
+] as const
 
 const withField = (path: string, value: unknown): unknown => {
   const copy = structuredClone(VALID) as Record<string, unknown>
@@ -183,24 +193,90 @@ describe('parseRecipe with a site', () => {
     expect(() => parseRecipe(neither, 'r.json')).toThrow(/upstream.*site/)
   })
 
-  // A site is served as it is written. A build or a bridge beside it would be
-  // a setting that silently does nothing, the same reason an unknown key is
-  // an error rather than ignored.
-  it.each([
-    ['upstream', VALID.upstream],
-    ['install', 'npm ci'],
-    ['build', VALID.build],
-    ['bridge', { file: 'bridge/b.js' }],
-    ['extraFiles', []],
-    ['hooks', 'hooks.mjs'],
-    ['icon', 'icon.png']
-  ])('rejects %s beside a site', (key, value) => {
+  it('serves the site folder itself when it has no build', () => {
+    const recipe = parseRecipe(SITE, 'r.json')
+    expect(recipe).not.toHaveProperty('build')
+    expect(isSite(recipe) ? siteServedDir(recipe) : undefined).toBe('site')
+  })
+
+  // A site is served as it is written, or as its own build writes it. A bridge
+  // or an upstream beside it would be a setting that silently does nothing, the
+  // same reason an unknown key is an error rather than ignored.
+  it.each(PORT_ONLY)('rejects %s beside a site', (key, value) => {
     expect(() => parseRecipe({ ...SITE, [key]: value }, 'r.json')).toThrow(new RegExp(`${key}.*site`))
   })
 
   it('rejects a site path that escapes the app directory', () => {
     expect(() => parseRecipe({ ...SITE, site: '../freetube' }, 'r.json')).toThrow(/site/)
     expect(() => parseRecipe({ ...SITE, site: '/srv/www' }, 'r.json')).toThrow(/site/)
+  })
+
+  it('rejects `also` in a site\'s build: a second command is written in the first', () => {
+    expect(() => parseRecipe({ ...SITE, build: { command: 'a', output: 'dist', also: ['b'] } }, 'r.json')).toThrow(/build\.also.*not a recipe field/)
+  })
+})
+
+describe('parseRecipe with a site that has a build', () => {
+  const BUILT = { id: 'demo', name: 'Demo', port: 8890, site: 'src', build: { command: 'npx vite build', output: 'dist' }, manifest: 'orivon.json' }
+
+  it('keeps site as the source and serves build.output in its place', () => {
+    const recipe = parseRecipe(BUILT, 'r.json')
+    expect(isSite(recipe)).toBe(true)
+    if (!isSite(recipe)) return
+    expect(recipe.site).toBe('src')
+    expect(recipe.build).toEqual({ command: 'npx vite build', output: 'dist' })
+    expect(siteServedDir(recipe)).toBe('dist')
+    expect(recipe.extraFiles).toEqual([])
+  })
+
+  it('is still a site for the rest of the recipe: a hint without an official URL, and a website', () => {
+    expect(parseRecipe({ ...BUILT, hint: { tier: 1, name: 'Demo' } }, 'r.json').hint).toEqual({ tier: 1, name: 'Demo' })
+    expect(() => parseRecipe({ ...BUILT, hint: { tier: 1, name: 'Demo', officialUrl: 'https://demo.example/' } }, 'r.json')).toThrow(/hint\.officialUrl.*site/)
+    expect(parseRecipe({ ...BUILT, website: true }, 'r.json').website).toBe(true)
+  })
+
+  it.each(PORT_ONLY)('still rejects %s beside a site with a build', (key, value) => {
+    expect(() => parseRecipe({ ...BUILT, [key]: value }, 'r.json')).toThrow(new RegExp(`${key}.*site`))
+  })
+
+  it.each(['command', 'output'])('names build.%s when it is missing or empty', (field) => {
+    for (const value of [undefined, '', '  ']) {
+      const build = { ...BUILT.build, [field]: value }
+      expect(() => parseRecipe({ ...BUILT, build }, 'r.json')).toThrow(new RegExp(`build\\.${field}`))
+    }
+  })
+
+  it('names the field of a build that is not an object, or carries a field a site build does not have', () => {
+    expect(() => parseRecipe({ ...BUILT, build: 'npx vite build' }, 'r.json')).toThrow(/build.*must be an object/)
+    expect(() => parseRecipe({ ...BUILT, build: { ...BUILT.build, install: 'npm ci' } }, 'r.json')).toThrow(/build\.install.*command, output/)
+  })
+
+  // The output is emptied before every build, and it is read relative to the app directory.
+  it.each(['.', './', '', '..', '../x', 'a/../..', '/abs', 'C:\\out', 'dist/../..'])('refuses build.output %j before anything is emptied', (output) => {
+    expect(() => parseRecipe({ ...BUILT, build: { ...BUILT.build, output } }, 'r.json')).toThrow(/build\.output/)
+  })
+
+  it.each([
+    ['src', 'the site folder itself'],
+    ['./src/', 'the site folder spelled with a dot and a slash'],
+    ['SRC', 'the site folder in another case'],
+    ['src\\', 'the site folder with a backslash'],
+    ['src/dist', 'a folder inside the site folder']
+  ])('refuses build.output %j: %s', (output) => {
+    expect(() => parseRecipe({ ...BUILT, build: { ...BUILT.build, output } }, 'r.json')).toThrow(/build\.output.*apart from "site"/)
+  })
+
+  it('refuses a build.output that holds the site folder, which emptying it would delete', () => {
+    const nested = { ...BUILT, site: 'web/src' }
+    expect(() => parseRecipe({ ...nested, build: { ...BUILT.build, output: 'web' } }, 'r.json')).toThrow(/build\.output.*apart from "site"/)
+    expect(() => parseRecipe({ ...nested, site: '.' }, 'r.json')).toThrow(/build\.output.*apart from "site"/)
+  })
+
+  it('accepts an output that only shares a name prefix with the site folder, or sits beside it', () => {
+    for (const [site, output] of [['src', 'src-dist'], ['src', 'dist/web'], ['web/src', 'web/dist'], ['site', 'build']]) {
+      const recipe = parseRecipe({ ...BUILT, site, build: { ...BUILT.build, output } }, 'r.json')
+      expect(isSite(recipe) ? siteServedDir(recipe) : undefined).toBe(output)
+    }
   })
 })
 

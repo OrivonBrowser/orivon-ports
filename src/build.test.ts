@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildApp, outputDirectory } from './build.ts'
+import { promisify } from 'node:util'
+import { buildApp, buildSite, outputDirectory } from './build.ts'
 import { isSite, parseRecipe } from './recipe.ts'
-import type { PortRecipe, RecipeDirs } from './recipe.ts'
+import type { PortRecipe, RecipeDirs, SiteRecipe } from './recipe.ts'
 import { readState, recipeDigest } from './state.ts'
 
 let base: string
@@ -92,5 +94,70 @@ describe('outputDirectory', () => {
     const bad = { ...recipeFor({ command: 'true', output: 'dist' }), build: { command: 'true', output: '.' } } as PortRecipe
     await expect(buildApp(bad, dirs)).rejects.toThrow(/inside the source tree/)
     expect(await readFile(join(dirs.source, 'keep.txt'), 'utf8')).toBe('kept')
+  })
+
+  it('names the app directory when it is a site\'s root that is refused', () => {
+    expect(() => outputDirectory(dirs.recipe, '..', 'demo', 'app directory')).toThrow(/inside the app directory, not the app directory itself/)
+  })
+})
+
+describe('buildSite', () => {
+  function siteFor (build?: Record<string, unknown>): SiteRecipe {
+    const recipe = parseRecipe({ id: 'demo', name: 'Demo', port: 8890, site: 'src', ...(build === undefined ? {} : { build }), manifest: 'orivon.json' }, 'recipe.json')
+    if (!isSite(recipe)) throw new Error('the test recipe is a site')
+    return recipe
+  }
+
+  beforeEach(async () => {
+    await mkdir(join(dirs.recipe, 'src'), { recursive: true })
+    await writeFile(join(dirs.recipe, 'src', 'index.html'), '<html>source</html>')
+  })
+
+  // The command runs where `site` and `build.output` are both relative to.
+  it('runs the command in the app directory, where the site folder is, and writes build.output there', async () => {
+    await buildSite(siteFor({ command: 'mkdir -p dist && cp src/index.html dist/index.html', output: 'dist' }), dirs)
+    expect(await readFile(join(dirs.recipe, 'dist', 'index.html'), 'utf8')).toBe('<html>source</html>')
+  })
+
+  it('names the app directory by token, quoted', async () => {
+    await buildSite(siteFor({ command: 'mkdir -p dist && cp {recipe}/src/index.html dist/index.html', output: 'dist' }), dirs)
+    expect(await readFile(join(dirs.recipe, 'dist', 'index.html'), 'utf8')).toBe('<html>source</html>')
+  })
+
+  it('starts from an empty output directory, and leaves the source folder as it was', async () => {
+    await mkdir(join(dirs.recipe, 'dist'), { recursive: true })
+    await writeFile(join(dirs.recipe, 'dist', 'stale.js'), 'old')
+    await buildSite(siteFor({ command: 'test ! -e dist/stale.js && mkdir -p dist && echo ok > dist/index.html', output: 'dist' }), dirs)
+    await expect(stat(join(dirs.recipe, 'dist', 'stale.js'))).rejects.toThrow(/ENOENT/)
+    expect(await readFile(join(dirs.recipe, 'src', 'index.html'), 'utf8')).toBe('<html>source</html>')
+  })
+
+  // The app directory sits in this repository: a folder of tracked files named as the output is refused, not emptied.
+  it('refuses an output folder that holds a tracked file, and empties one that holds only untracked files', async () => {
+    const git = promisify(execFile)
+    await git('git', ['init', '-q', dirs.recipe])
+    await mkdir(join(dirs.recipe, 'build'), { recursive: true })
+    await writeFile(join(dirs.recipe, 'build', 'vite.mjs'), 'script')
+    await git('git', ['-C', dirs.recipe, 'add', 'build/vite.mjs'])
+    await expect(buildSite(siteFor({ command: 'true', output: 'build' }), dirs)).rejects.toThrow(/build\.output "build" holds build\/vite\.mjs, a file this repository tracks/)
+    expect(await readFile(join(dirs.recipe, 'build', 'vite.mjs'), 'utf8')).toBe('script')
+
+    await mkdir(join(dirs.recipe, 'dist'), { recursive: true })
+    await writeFile(join(dirs.recipe, 'dist', 'stale.js'), 'old')
+    await buildSite(siteFor({ command: 'mkdir -p dist && echo ok > dist/index.html', output: 'dist' }), dirs)
+    await expect(stat(join(dirs.recipe, 'dist', 'stale.js'))).rejects.toThrow(/ENOENT/)
+  })
+
+  it('runs nothing for a site with no build', async () => {
+    await buildSite(siteFor(), dirs)
+    await expect(stat(join(dirs.recipe, 'dist'))).rejects.toThrow(/ENOENT/)
+  })
+
+  it('refuses a build that writes no entry document, relative to the app directory', async () => {
+    await expect(buildSite(siteFor({ command: 'true', output: 'dist' }), dirs)).rejects.toThrow(/produced no index\.html[\s\S]*relative to the app directory/)
+  })
+
+  it('stops on a failing command, and says which', async () => {
+    await expect(buildSite(siteFor({ command: 'exit 3', output: 'dist' }), dirs)).rejects.toThrow(/\[demo\] failed \(exit code 3\)/)
   })
 })

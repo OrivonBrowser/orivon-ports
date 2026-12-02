@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { isAllowedAppFile } from './app-files.ts'
+import { parseRecipe } from '../src/recipe.ts'
+import type { Recipe } from '../src/recipe.ts'
+import { declaredSites, isAllowedAppFile } from './app-files.ts'
 
 describe('isAllowedAppFile', () => {
   it('allows the files a port consists of', () => {
@@ -164,6 +166,25 @@ describe('isAllowedAppFile', () => {
     expect(isAllowedAppFile('apps/x/test/catalog.test.ts', ['apps/x/site'])).toBe(true)
     for (const path of ['apps/x/test/catalog.js', 'apps/x/test/helper.ts', 'apps/x/test/sub/catalog.test.ts', 'apps/x/tests/catalog.test.ts', 'apps/x/test/data.json']) {
       expect(isAllowedAppFile(path, ['apps/x/site'])).toBe(false)
+    }
+  })
+})
+
+describe('a site with a build', () => {
+  const recipe = (extra: Record<string, unknown>): Recipe => parseRecipe({ id: 'x', name: 'X', port: 8890, manifest: 'orivon.json', ...extra }, 'recipe.json')
+  const BUILT = recipe({ site: 'src', build: { command: 'node build/vite.mjs', output: 'dist' } })
+
+  it('declares its source folder as the site, as a site with no build does', () => {
+    expect(declaredSites([BUILT, recipe({ site: 'site' })])).toEqual(['apps/x/src', 'apps/x/site'])
+  })
+
+  it('admits the hand-written files of the source and its build config, and never the build\'s output', () => {
+    const sites = declaredSites([BUILT])
+    for (const path of ['apps/x/src/index.html', 'apps/x/src/js/main.js', 'apps/x/src/js/lib/a.js', 'apps/x/src/style.css', 'apps/x/vite.config.mjs', 'apps/x/build/vite.mjs']) {
+      expect(isAllowedAppFile(path, sites), path).toBe(true)
+    }
+    for (const path of ['apps/x/dist/index.html', 'apps/x/dist/assets/index-abc.js', 'apps/x/dist/assets/index-abc.css', 'apps/x/src/logo.png', 'apps/x/src/main.ts']) {
+      expect(isAllowedAppFile(path, sites), path).toBe(false)
     }
   })
 })
