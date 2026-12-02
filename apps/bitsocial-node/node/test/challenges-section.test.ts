@@ -233,7 +233,7 @@ describe('the "Require an Orivon ID" preset', () => {
     picker(page).dispatch('change')
     const asks = page.part(page.card(), 'add-asks')!.textContent
     expect(asks).toMatch(/author name must be an Orivon ID/)
-    expect(asks).toContain('id.orivonstack.eth')
+    expect(asks).toContain('id.orivon.eth')
     expect(asks).toMatch(/if that site has not opened yet, no author has one and this board refuses every post/i)
     expect(page.part(page.card(), 'add-host')?.textContent).toMatch(/^Connects to ethereum-rpc\.publicnode\.com, eth\.drpc\.org, .*, 1rpc\.io and eth-pokt\.nodies\.app: an ordinary web server, which counts as a Level 1 \(Web2\) connection for the Web3 Score\.$/)
     expect(page.card().textContent).toContain('refuses every post. Connects to ethereum-rpc.publicnode.com')
@@ -267,9 +267,9 @@ describe('the "Require an Orivon ID" preset', () => {
     await page.add(ID)
     const row = page.rows()[0]!
     expect(page.field(row, 'error').textContent).toContain('Posting here needs an Orivon ID')
-    page.input(row, 'error').type('IDs only: https://id.orivonstack.eth')
+    page.input(row, 'error').type('IDs only: https://id.orivon.eth')
     await page.act(page.card(), 'apply')
-    expect(node.state.settings[BOARD]!['challenges']).toEqual([{ name: ID, options: { error: 'IDs only: https://id.orivonstack.eth' } }])
+    expect(node.state.settings[BOARD]!['challenges']).toEqual([{ name: ID, options: { error: 'IDs only: https://id.orivon.eth' } }])
   })
 
   it('removes the preset again, and the board is as it was before', async () => {

@@ -252,7 +252,7 @@ describe('the challenge that is ours', () => {
     expect(own().asks).toMatch(/author name must be an Orivon ID/)
     expect(own().asks).toMatch(/\.v1\.orivonid\.eth/)
     expect(own().asks).toMatch(/"bitsocial" record/)
-    expect(own().asks).toMatch(/id\.orivonstack\.eth/)
+    expect(own().asks).toMatch(/id\.orivon\.eth/)
     expect(own().asks).toMatch(/if that site has not opened yet, no author has one and this board refuses every post/i)
     expect(own().note).toMatch(/this node/i)
   })

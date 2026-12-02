@@ -2,7 +2,7 @@
   "id": "id",
   "name": "Orivon ID",
   "port": 8898,
-  "eth": "id.orivonstack.eth",
+  "eth": "id.orivon.eth",
   "hint": {
     "tier": 1,
     "name": "Orivon ID",

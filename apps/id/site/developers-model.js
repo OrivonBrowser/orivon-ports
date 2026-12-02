@@ -85,7 +85,7 @@ export const WORKS_IN = 'Sign-in works in Orivon and in Chromium-based browsers.
 export const FAILURE_WORDS = Object.freeze({
   malformedResponse: 'The answer is not the object the protocol defines: its members, types, address spelling, signature size or names.',
   malformedMessage: 'The signed text is not an EIP-4361 message in the one written form.',
-  wrongDomain: 'The message was not made for id.orivonstack.eth.',
+  wrongDomain: 'The message was not made for id.orivon.eth.',
   wrongAudience: 'The message names another site than yours.',
   wrongChain: 'The message is not for Ethereum mainnet.',
   wrongNonce: 'The nonce is not the one this request was made with.',

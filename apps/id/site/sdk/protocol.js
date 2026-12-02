@@ -9,7 +9,7 @@ import { keyBytes, keyHex } from './p256.js'
 import { formatTime } from './siwe.js'
 
 /** The domain of every message, and so the page that signs. */
-export const ID_DOMAIN = 'id.orivonstack.eth'
+export const ID_DOMAIN = 'id.orivon.eth'
 const SCHEME = 'https:'
 /** The page every sign-in is read at, and the origin the bridge accepts a visit from. */
 export const ID_ORIGIN = `${SCHEME}//${ID_DOMAIN}`

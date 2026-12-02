@@ -26,7 +26,7 @@ const EVERYTHING = 'https://localhost:3000 wants you to sign in with your Ethere
   'Expiration Time: 2026-11-07T12:00:00.000Z\nNot Before: 2026-11-06T11:59:00.000Z\nRequest ID: req-1\nResources:'
 const EVERYTHING_HASH = '0x5c1c4a984dfec0475395678a1110a58dc9243338a047c149c9a84241b9e7d27e'
 
-const NO_STATEMENT = 'id.orivonstack.eth wants you to sign in with your Ethereum account:\n0xCD2a3d9F938E13CD947Ec05AbC7FE734Df8DD826\n\n\n' +
+const NO_STATEMENT = 'id.orivon.eth wants you to sign in with your Ethereum account:\n0xCD2a3d9F938E13CD947Ec05AbC7FE734Df8DD826\n\n\n' +
   'URI: https://example.org\nVersion: 1\nChain ID: 1\nNonce: abcdefgh12345678\nIssued At: 2026-11-06T12:00:00.000Z\nExpiration Time: 2026-11-06T12:10:00.000Z'
 
 const hash = (text: string) => '0x' + toHex(hashMessage(text))
@@ -154,7 +154,7 @@ describe('the leaves of the grammar', () => {
   })
 
   it('knows an authority', () => {
-    for (const authority of ['example.com', 'id.orivonstack.eth', 'localhost:3000', '127.0.0.1:8080', '[::1]:3000', 'u@host']) expect(isAuthority(authority), authority).toBe(true)
+    for (const authority of ['example.com', 'id.orivon.eth', 'localhost:3000', '127.0.0.1:8080', '[::1]:3000', 'u@host']) expect(isAuthority(authority), authority).toBe(true)
     for (const authority of ['', 'a b', 'a/b', 'a?b', 'a#b', 'host:12x']) expect(isAuthority(authority), authority).toBe(false)
   })
 

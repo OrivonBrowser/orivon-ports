@@ -79,7 +79,7 @@ describe('which author names are an Orivon ID', () => {
 describe('what a refused poster is told', () => {
   it('is one sentence that says what to do and links the site', () => {
     expect(DEFAULT_MESSAGE).toContain(SITE)
-    expect(SITE).toBe('https://id.orivonstack.eth')
+    expect(SITE).toBe('https://id.orivon.eth')
     expect(DEFAULT_MESSAGE).toMatch(/^[^\n]+\.$/)
     expect(DEFAULT_MESSAGE).not.toMatch(/[.!?] [A-Z]/)
     expect(DEFAULT_MESSAGE).toMatch(/Orivon ID/)
@@ -171,8 +171,8 @@ describe('a matcher that misbehaves', () => {
 
 describe('the board owner\'s say', () => {
   it('shows the owner\'s message in place of the default, whole', async () => {
-    const result = await ask(realMatcher(undefined, null).matcher, { error: 'Only people with an ID may post here: https://id.orivonstack.eth' })
-    expect(result).toEqual({ success: false, error: 'Only people with an ID may post here: https://id.orivonstack.eth', reason: 'Only people with an ID may post here: https://id.orivonstack.eth' })
+    const result = await ask(realMatcher(undefined, null).matcher, { error: 'Only people with an ID may post here: https://id.orivon.eth' })
+    expect(result).toEqual({ success: false, error: 'Only people with an ID may post here: https://id.orivon.eth', reason: 'Only people with an ID may post here: https://id.orivon.eth' })
   })
 
   it('falls back to the default for an empty message', async () => {

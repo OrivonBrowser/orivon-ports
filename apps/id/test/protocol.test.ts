@@ -13,7 +13,7 @@ const RESOLVER = '0x' + '7e'.repeat(20)
 const OTHER_RESOLVER = '0x' + '4b'.repeat(20)
 
 // The two messages PROTOCOL.md shows. If these change, that page changes with them.
-const PLAIN = `id.orivonstack.eth wants you to sign in with your Ethereum account:
+const PLAIN = `id.orivon.eth wants you to sign in with your Ethereum account:
 0xCD2a3d9F938E13CD947Ec05AbC7FE734Df8DD826
 
 Sign in to https://app.example.org. It sees your usernames and cannot act as you.
@@ -27,7 +27,7 @@ Expiration Time: 2026-11-06T12:10:00Z
 Resources:
 - orivonid:name:alice.v1.orivonid.eth#0x7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e`
 
-const DELEGATED = `id.orivonstack.eth wants you to sign in with your Ethereum account:
+const DELEGATED = `id.orivon.eth wants you to sign in with your Ethereum account:
 0xCD2a3d9F938E13CD947Ec05AbC7FE734Df8DD826
 
 Let https://app.example.org act as you, with its own key, until expiry. It sees your usernames.
