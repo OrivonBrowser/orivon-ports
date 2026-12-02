@@ -20,7 +20,7 @@ usernames live in. The page reaches Ethereum only through the Orivon standards `
 (the person's light client), `ETH_NET_0_1` (broadcast) and `ETH_0_1` (the address and signatures), or
 through `window.ethereum` in another browser. The one network host it declares is `rpc.flashbots.net`,
 for the optional private send of a registration (section Registration). It is a `site` recipe, served
-as `id.orivonstack.eth` in development.
+as `id.orivon.eth` in development.
 
 **What a username is.** A username is a label registered under `v1.orivonid.eth` on ENS: `mara` is `mara.v1.orivonid.eth`.
 This page serves version 1 of the registry and writes a username as its bare label; a later version's usernames carry the
@@ -30,7 +30,7 @@ and checked (section Design notes, `attribution`).
 
 | File | What it is |
 |---|---|
-| [`recipe.json`](recipe.json) | A `site` recipe: port 8898, served as `id.orivonstack.eth` |
+| [`recipe.json`](recipe.json) | A `site` recipe: port 8898, served as `id.orivon.eth` |
 | [`orivon.json`](orivon.json) | The manifest: the three Ethereum standards, and the one optional `https.connect` host of the private send |
 | [`site/sdk/bytes.js`](site/sdk/bytes.js), [`keccak.js`](site/sdk/keccak.js) | Pure: hex and byte helpers, Keccak-256 |
 | [`site/sdk/abi.js`](site/sdk/abi.js) | Pure: ABI encode and decode (address, bool, uint, bytesN, string, bytes, tuples, arrays), selectors, event topics and logs, revert data, EIP-55 |

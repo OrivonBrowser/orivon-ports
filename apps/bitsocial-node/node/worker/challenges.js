@@ -56,7 +56,7 @@ const ETHEREUM_HOSTS = ETH_RPC_URLS.map((url) => new URL(url).hostname)
 export const OWN = Object.freeze([
   {
     name: ORIVON_ID, version: '0.1.0', licence: 'AGPL-3.0-only', factory: orivonId, hosts: ETHEREUM_HOSTS, hostOptions: [], viaNames: true,
-    asks: 'The poster\'s author name must be an Orivon ID: a name such as alice.v1.orivonid.eth whose "bitsocial" record holds the author\'s address, which the node checks on Ethereum. IDs are bought at id.orivonstack.eth; if that site has not opened yet, no author has one and this board refuses every post.',
+    asks: 'The poster\'s author name must be an Orivon ID: a name such as alice.v1.orivonid.eth whose "bitsocial" record holds the author\'s address, which the node checks on Ethereum. IDs are bought at id.orivon.eth; if that site has not opened yet, no author has one and this board refuses every post.',
     note: 'runs on this node only: a board that names it needs a node that has it. It reads the name\'s record through the node\'s `.eth` and `.bso` name resolvers, which no option of the challenge changes: through the browser\'s light client when the node reads Ethereum through it, otherwise from their Ethereum providers'
   }
 ])

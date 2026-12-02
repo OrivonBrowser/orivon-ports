@@ -60,6 +60,7 @@ describe('verifying a sign-in', () => {
       ['a message in a form EIP-4361 does not allow', 'malformedMessage', () => forge(undefined, (r) => ({ ...r, message: r.message + '\n' })), {}],
       ['a scheme before the domain', 'wrongDomain', () => forge((f) => ({ ...f, scheme: 'https' })), {}],
       ['another domain', 'wrongDomain', () => forge((f) => ({ ...f, domain: 'evil.example' })), {}],
+      ['the ID site under any name but its one', 'wrongDomain', () => forge((f) => ({ ...f, domain: 'id.orivonstack.eth' })), {}],
       ['a message made for another site', 'wrongAudience', () => forge((f) => ({ ...f, uri: 'https://other.example.org' })), {}],
       ['the same site under another path', 'wrongAudience', () => forge((f) => ({ ...f, uri: `${ORIGIN}/x` })), {}],
       ['another chain', 'wrongChain', () => forge((f) => ({ ...f, chainId: 5 })), {}],

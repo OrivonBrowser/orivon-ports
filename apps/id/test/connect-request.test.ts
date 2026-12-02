@@ -136,7 +136,7 @@ describe('the message the person signs', () => {
     expect(labels).toEqual(['alice', 'bob', 'carol'])
     expect(expiresAt).toBe(NOW + 86_400)
     const fields = parseMessage(message)
-    expect(fields.domain).toBe('id.orivonstack.eth')
+    expect(fields.domain).toBe('id.orivon.eth')
     expect(fields.uri).toBe(ORIGIN)
     expect(fields.nonce).toBe(NONCE)
     const bound = ['alice', 'bob', 'carol'].map((label) => `orivonid:name:${label}.v1.orivonid.eth#${RESOLVER.toLowerCase()}`)

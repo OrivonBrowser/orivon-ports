@@ -85,9 +85,9 @@ describe.skipIf(reason !== null)(`a sign-in on a mainnet fork at block ${FORK_BL
       const message = buildMessage(fields)
       return { v: 1, message, signature: '0x' + toHex(signDigest(key, hashMessage(message))), address: PERSON_A, names: ['signin-alice.v1.orivonid.eth'] }
     }
-    expect(await verifySignIn(signedBy(KEY_A, 'id.orivonstack.eth'), base)).toMatchObject({ ok: true })
+    expect(await verifySignIn(signedBy(KEY_A, 'id.orivon.eth'), base)).toMatchObject({ ok: true })
     expect(await verifySignIn(signedBy(KEY_A, 'evil.example'), base)).toMatchObject({ failure: 'wrongDomain' })
-    expect(await verifySignIn(signedBy(KEY_B, 'id.orivonstack.eth'), base)).toMatchObject({ failure: 'badSignature' })
+    expect(await verifySignIn(signedBy(KEY_B, 'id.orivon.eth'), base)).toMatchObject({ failure: 'badSignature' })
   })
 
   it('stops honouring sign-ins made before the owner sets the record, and honours one made after it', async () => {
