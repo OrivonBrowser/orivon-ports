@@ -7,13 +7,12 @@
 // what is on disk. The allowlist itself is in app-files.ts.
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { isSite } from '../src/recipe.ts'
-import { isAllowedAppFile } from './app-files.ts'
+import { declaredSites, isAllowedAppFile } from './app-files.ts'
 import { recipesOrReport, report, REPO_ROOT } from './lib.ts'
 
 const execFileAsync = promisify(execFile)
 
-const sites = (await recipesOrReport('check:no-upstream')).filter(isSite).map((recipe) => `apps/${recipe.id}/${recipe.site}`)
+const sites = declaredSites(await recipesOrReport('check:no-upstream'))
 const tracked = (await execFileAsync('git', ['ls-files'], { cwd: REPO_ROOT })).stdout.split('\n').filter(Boolean)
 const problems: string[] = []
 

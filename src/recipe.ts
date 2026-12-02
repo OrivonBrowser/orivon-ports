@@ -98,16 +98,29 @@ export interface PortRecipe extends RecipeCommon {
   readonly icon?: string
 }
 
-/** An app written in this repository. There is nothing to fetch and nothing to build. */
+/** A site's own build: a command run in the app directory, and the directory it writes, relative to the app directory. */
+export interface SiteBuildSpec {
+  readonly command: string
+  readonly output: string
+}
+
+/** An app written in this repository. There is nothing to fetch; there is something to build only when the recipe has a `build`. */
 export interface SiteRecipe extends RecipeCommon {
-  /** The directory, relative to the app directory, that is served as the app. */
+  /** The directory, relative to the app directory, that is served as the app. With `build` it is the source the build reads, and is not served. */
   readonly site: string
+  /** Bundles `site` before it is prepared; `build.output` is then served and published in place of `site`. */
+  readonly build?: SiteBuildSpec
 }
 
 export type Recipe = PortRecipe | SiteRecipe
 
 export function isSite (recipe: Recipe): recipe is SiteRecipe {
   return 'site' in recipe
+}
+
+/** The directory of the app directory that `prepare` copies into the served tree: what the build wrote, else the site itself. */
+export function siteServedDir (recipe: SiteRecipe): string {
+  return recipe.build?.output ?? recipe.site
 }
 
 /** Where the tab icon lands in the served tree. The id keeps it apart from the app's own files, and the extension is the clone file's. */
@@ -138,11 +151,12 @@ const MIN_UNPRIVILEGED_PORT = 1024
 const MAX_PORT = 65535
 
 const TOP_LEVEL_KEYS = ['id', 'name', 'port', 'upstream', 'install', 'build', 'manifest', 'entry', 'bridge', 'extraFiles', 'hooks', 'icon', 'eth', 'site', 'hint', 'website']
-// A site is served as it is written, so every field that fetches, builds or
-// patches something has nothing to act on beside it.
-const PORT_ONLY_KEYS = ['upstream', 'install', 'build', 'bridge', 'extraFiles', 'hooks', 'icon']
+// A site is served as it is written, or as its own `build` writes it, so every
+// field that fetches or patches something has nothing to act on beside it.
+const PORT_ONLY_KEYS = ['upstream', 'install', 'bridge', 'extraFiles', 'hooks', 'icon']
 const UPSTREAM_KEYS = ['repo', 'ref', 'licence', 'tagPattern', 'prerelease', 'library']
 const BUILD_KEYS = ['command', 'output', 'also']
+const SITE_BUILD_KEYS = ['command', 'output']
 const BRIDGE_KEYS = ['file', 'members', 'inject']
 const HINT_KEYS = ['tier', 'name', 'officialUrl', 'text', 'notice']
 const HINT_TEXT_LIMIT = 280
@@ -182,11 +196,35 @@ function containedPath (record: Record<string, unknown>, key: string, where: str
   return value
 }
 
-/** `build.output` is emptied before every build, so it must name a directory below the source root, never the root itself. */
-function buildOutput (record: Record<string, unknown>, where: string): string {
+/** `build.output` is emptied before every build, so it must name a directory below `root` (the source root of a port, the app directory of a site), never `root` itself. */
+function buildOutput (record: Record<string, unknown>, where: string, root: string): string {
   const value = containedPath(record, 'output', where)
-  if (value.split(/[/\\]/).every((part) => part === '' || part === '.')) fail(`${where}output`, `must name a directory below the source root, not "${value}"`)
+  if (value.split(/[/\\]/).every((part) => part === '' || part === '.')) fail(`${where}output`, `must name a directory below ${root}, not "${value}"`)
   return value
+}
+
+/** A path as its parts: separators and `.` dropped, case folded, so `./Dist/` and `dist` compare equal on the disks that treat them so. */
+function pathParts (path: string): string[] {
+  return path.split(/[/\\]/).filter((part) => part !== '' && part !== '.').map((part) => part.toLowerCase())
+}
+
+/**
+ * A site's build. Its output is emptied before every build, so it can neither be
+ * the site folder nor hold it (the sources would go), and it cannot sit inside it
+ * (the build would write into the folder the checks admit as hand-written).
+ */
+function siteBuild (value: unknown, site: string, at: string): SiteBuildSpec {
+  const where = `${at}build.`
+  const record = object(value, `${at}build`, SITE_BUILD_KEYS)
+  const command = string(record, 'command', where)
+  const output = buildOutput(record, where, 'the app directory')
+  const built = pathParts(output)
+  const source = pathParts(site)
+  const shared = Math.min(built.length, source.length)
+  if (built.slice(0, shared).join('/') === source.slice(0, shared).join('/')) {
+    fail(`${where}output`, `must be a directory apart from "site" ("${site}") -- the output is emptied before every build, so it can neither be, hold nor sit inside the source -- got "${output}"`)
+  }
+  return { command, output }
 }
 
 function hintText (record: Record<string, unknown>, key: string, where: string): string | undefined {
@@ -261,9 +299,11 @@ export function parseRecipe (value: unknown, sourcePath: string): Recipe {
 
   if (record['site'] !== undefined) {
     for (const key of PORT_ONLY_KEYS) {
-      if (record[key] !== undefined) fail(`${at}${key}`, 'cannot sit beside "site" -- a site is served as it is written, with nothing to fetch, build or patch')
+      if (record[key] !== undefined) fail(`${at}${key}`, 'cannot sit beside "site" -- a site is served as it is written, or as its "build" writes it, with nothing to fetch or patch')
     }
-    return { ...common, extraFiles: [], site: containedPath(record, 'site', at) }
+    const site = containedPath(record, 'site', at)
+    const build = record['build'] === undefined ? undefined : siteBuild(record['build'], site, at)
+    return { ...common, extraFiles: [], site, ...(build === undefined ? {} : { build }) }
   }
 
   const upstreamRecord = record['upstream'] === undefined
@@ -343,7 +383,7 @@ export function parseRecipe (value: unknown, sourcePath: string): Recipe {
     ...(install === undefined ? {} : { install }),
     build: {
       command: string(buildRecord, 'command', `${at}build.`),
-      output: buildOutput(buildRecord, `${at}build.`),
+      output: buildOutput(buildRecord, `${at}build.`, 'the source root'),
       ...(also === undefined ? {} : { also: also as readonly string[] })
     },
     ...(bridge === undefined ? {} : { bridge }),

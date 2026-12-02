@@ -1,6 +1,6 @@
 import { access, rm } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import type { PortRecipe, RecipeDirs } from './recipe.ts'
+import type { PortRecipe, RecipeDirs, SiteRecipe } from './recipe.ts'
 import { expandTokens } from './recipe.ts'
 import { run } from './exec.ts'
 import { markBuilt } from './build-dir.ts'
@@ -8,18 +8,32 @@ import { recipeDigest, writeState } from './state.ts'
 
 /**
  * Where the build writes, which `buildApp` deletes before every build. Only a
- * directory strictly inside the source tree qualifies: an empty, `.`, `..`,
- * absolute or climbing `build.output` would otherwise delete the source, its
- * parent, or anything the process can reach.
+ * directory strictly inside the root qualifies (the source tree of a port, the
+ * app directory of a site): an empty, `.`, `..`, absolute or climbing
+ * `build.output` would otherwise delete the root, its parent, or anything the
+ * process can reach.
  */
-export function outputDirectory (source: string, output: string, id: string): string {
-  const root = resolve(source)
-  const target = resolve(root, output)
-  const inside = relative(root, target)
+export function outputDirectory (source: string, output: string, id: string, root = 'source tree'): string {
+  const base = resolve(source)
+  const target = resolve(base, output)
+  const inside = relative(base, target)
   if (inside === '' || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
-    throw new Error(`[${id}] build.output "${output}" must be a directory inside the source tree, not the tree itself or anything outside it`)
+    throw new Error(`[${id}] build.output "${output}" must be a directory inside the ${root}, not the ${root} itself or anything outside it`)
   }
   return target
+}
+
+/** A build that reported success without writing the page the recipe serves is a failure here, not a blank page later. */
+async function requireEntry (id: string, output: string, entry: string, relativeTo: string): Promise<void> {
+  try {
+    await access(join(output, entry))
+  } catch {
+    throw new Error(
+      `[${id}] the build reported success but produced no ${entry}\n` +
+      `  expected: ${join(output, entry)}\n` +
+      `  build.output in the recipe is relative to ${relativeTo} -- check it against what the build actually wrote`
+    )
+  }
 }
 
 /**
@@ -43,15 +57,7 @@ export async function buildApp (recipe: PortRecipe, dirs: RecipeDirs): Promise<v
   await run(expandTokens(recipe.build.command, dirs), source, recipe.id)
   for (const extra of recipe.build.also ?? []) await run(expandTokens(extra, dirs), source, recipe.id)
 
-  try {
-    await access(join(output, recipe.entry))
-  } catch {
-    throw new Error(
-      `[${recipe.id}] the build reported success but produced no ${recipe.entry}\n` +
-      `  expected: ${join(output, recipe.entry)}\n` +
-      '  build.output in the recipe is relative to the source root -- check it against what the build actually wrote'
-    )
-  }
+  await requireEntry(recipe.id, output, recipe.entry, 'the source root')
 
   const builtAt = new Date().toISOString()
   await markBuilt(dirname(source), builtAt)
@@ -60,4 +66,18 @@ export async function buildApp (recipe: PortRecipe, dirs: RecipeDirs): Promise<v
     builtAt,
     ...(recipe.upstream.library === true ? { builtFromRecipe: await recipeDigest(dirs.recipe) } : {})
   })
+}
+
+/**
+ * A site's own build, for one written as many modules: its command runs in the
+ * app directory and writes `build.output`, which is emptied first like a port's.
+ * There is no clone and no build state to record: a site is prepared on every
+ * run, so nothing here is compared with a later one.
+ */
+export async function buildSite (recipe: SiteRecipe, dirs: RecipeDirs): Promise<void> {
+  if (recipe.build === undefined) return
+  const output = outputDirectory(dirs.recipe, recipe.build.output, recipe.id, 'app directory')
+  await rm(output, { recursive: true, force: true })
+  await run(expandTokens(recipe.build.command, dirs), dirs.recipe, recipe.id)
+  await requireEntry(recipe.id, output, recipe.entry, 'the app directory')
 }

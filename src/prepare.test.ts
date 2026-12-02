@@ -412,6 +412,36 @@ describe('prepareApp', () => {
     await expect(readFile(join(dirs.recipe, 'site', 'index.html'), 'utf8')).resolves.not.toContain('orivon-manifest')
   })
 
+  // `site` is then the source: serving it as well would publish modules a browser cannot load beside the bundle that replaces them.
+  it('serves a site\'s build.output in place of its site folder', async () => {
+    await mkdir(join(dirs.recipe, 'src', 'lib'), { recursive: true })
+    await writeFile(join(dirs.recipe, 'src', 'index.html'), '<!doctype html><html><head></head><body><script type="module" src="./main.js"></script></body></html>')
+    await writeFile(join(dirs.recipe, 'src', 'main.js'), 'import { a } from "./lib/a.js"')
+    await writeFile(join(dirs.recipe, 'src', 'lib', 'a.js'), 'export const a = 1')
+    await mkdir(join(dirs.recipe, 'dist', 'assets'), { recursive: true })
+    await writeFile(join(dirs.recipe, 'dist', 'index.html'), '<!doctype html><html><head><script type="module" src="./assets/index-1.js"></script></head><body></body></html>')
+    await writeFile(join(dirs.recipe, 'dist', 'assets', 'index-1.js'), 'bundle()')
+    const built = parseRecipe({ id: 'demo', name: 'Demo', port: 8890, site: 'src', build: { command: 'true', output: 'dist' }, manifest: 'orivon.json' }, 'recipe.json')
+    await prepareApp(built, dirs, { orivonHint: false })
+    expect(await read('assets', 'index-1.js')).toBe('bundle()')
+    expect(await read('index.html')).toContain('./assets/index-1.js')
+    expect(await manifest()).toEqual({ id: 'demo', entry: 'index.html', support: SUPPORT, assets: ['assets/index-1.js'] })
+    for (const source of [['main.js'], ['lib', 'a.js'], ['src']]) await expect(read(...source)).rejects.toThrow()
+    await expect(declareBundle(dirs.static, { check: true })).resolves.toBeDefined()
+    await expect(readFile(join(dirs.recipe, 'dist', 'index.html'), 'utf8')).resolves.not.toContain('orivon-manifest')
+  })
+
+  it('serves the site folder when the recipe has no build, as before', async () => {
+    await mkdir(join(dirs.recipe, 'src'), { recursive: true })
+    await mkdir(join(dirs.recipe, 'dist'), { recursive: true })
+    await writeFile(join(dirs.recipe, 'src', 'index.html'), '<html><head></head><body></body></html>')
+    await writeFile(join(dirs.recipe, 'src', 'main.js'), 'source()')
+    await writeFile(join(dirs.recipe, 'dist', 'index.html'), 'a build nobody asked for')
+    await prepareApp(parseRecipe({ id: 'demo', name: 'Demo', port: 8890, site: 'src', manifest: 'orivon.json' }, 'recipe.json'), dirs, { orivonHint: false })
+    expect(await read('main.js')).toBe('source()')
+    expect(await read('index.html')).not.toContain('nobody asked for')
+  })
+
   it('records the commit that built the tree in the manifest, after the generated assets, and declares it', async () => {
     const commit = '0123456789abcdef0123456789abcdef01234567'
     await prepareApp(recipeFor(), dirs, { orivonHint: false, portsCommit: commit })
