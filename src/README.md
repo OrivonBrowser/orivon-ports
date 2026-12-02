@@ -265,6 +265,9 @@ and `SiteRecipe`, so `fetch` and `build`, which only a port can reach, take a `P
 cannot be handed a site by mistake. A site skips both and is prepared on every run: it has no ref
 to key freshness on, and copying a few files costs less than deciding whether they are stale.
 `prepare` serves both shapes, and the one line in it that differs is where the files come from.
+A site written as many modules has a `build` of its own (`buildSite`, in `build.ts`), run in the
+app directory before every prepare for the same reason: it is rebuilt rather than compared, and
+`siteServedDir` names what `prepare` then copies, the build's output in place of the site folder.
 
 **`recipe.ts` rejects an unknown field instead of ignoring it.** A typo in a field name is
 otherwise a setting that silently does nothing, discovered much later as behaviour that will not
