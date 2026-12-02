@@ -1,6 +1,6 @@
 // What an app's esbuild config repeats from every other app that bundles
-// code for the Orivon shim: finding orivon-mvp's plugin, stamping an install
-// tree, gating a bundle on the inputs it holds, and saying what went wrong.
+// code for the Orivon shim: loading the plugin of the `@orivon/shim` package,
+// stamping an install tree, gating a bundle on the inputs it holds, and saying what went wrong.
 // Which modules a port refuses, which inputs it requires and why, and how it
 // rewrites upstream's text stay in the app.
 //
@@ -11,32 +11,36 @@
 // depends on is gone, so a bundle never quietly differs from the one meant.
 
 import { createHash } from 'node:crypto'
-import { existsSync, realpathSync } from 'node:fs'
+import { realpathSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
+const SHIM_PACKAGE = '@orivon/shim'
 
-/** orivon-mvp's checkout: `ORIVON_MVP_ROOT`, else the one beside this repository. */
-export function mvpRootOf (env = process.env, repoRoot = REPO_ROOT) {
-  return env.ORIVON_MVP_ROOT ?? resolve(repoRoot, '..', 'orivon-mvp')
+/**
+ * The directory the installed `@orivon/shim` package sits in. It is looked up from this file, never from the
+ * app's clone, so every build takes the shim this repository installed, whatever its working directory. A
+ * checkout of orivon-shim installed into the dependency (`npm install <path>`) is found the same way.
+ */
+export function shimRoot (specifier = SHIM_PACKAGE) {
+  try {
+    return dirname(fileURLToPath(import.meta.resolve(`${specifier}/package.json`)))
+  } catch {
+    throw new Error(`${specifier} is not installed: run \`npm install\` in this repository (the shim is its devDependency)`)
+  }
 }
 
 /**
- * orivon-mvp's shim bundler plugin module, from `mvpRootOf`. Throws naming the
- * file when the checkout has no `src/shim/bundler/`, and when the module no
- * longer exports `orivonShimPlugin`.
+ * The shim bundler plugin module of `@orivon/shim`. Throws when the package is not installed, and when its
+ * main export no longer provides `orivonShimPlugin`.
  */
-export async function loadShimPlugin (env = process.env, repoRoot = REPO_ROOT) {
-  const root = mvpRootOf(env, repoRoot)
-  const file = join(root, 'src', 'shim', 'bundler', 'esbuild-plugin.ts')
-  if (!existsSync(file)) {
-    throw new Error(`${file} does not exist. Set ORIVON_MVP_ROOT to an orivon-mvp checkout that has src/shim/bundler/ (default: ../orivon-mvp beside this repository).`)
-  }
-  const plugin = await import(pathToFileURL(file).href)
+export async function loadShimPlugin (specifier = SHIM_PACKAGE) {
+  shimRoot(specifier)
+  const plugin = await import(specifier)
   if (typeof plugin.orivonShimPlugin !== 'function') {
-    throw new Error(`${file} no longer exports orivonShimPlugin: orivon-mvp's shim bundler changed shape`)
+    throw new Error(`${specifier} no longer exports orivonShimPlugin: its shim bundler changed shape`)
   }
   return plugin
 }
@@ -49,9 +53,10 @@ const NAMESPACED = /^([A-Za-z][\w-]+):(.*)$/s
 
 /**
  * `text`, an unminified esbuild bundle, with the path of every input that sits outside `cwd` written from the
- * checkout it is in (`orivon-mvp/node_modules/x/index.js`) instead of from where that checkout is. esbuild names
- * each module twice, in the comment above it and in the key of its wrapper, and the shim's own modules are
- * named by absolute path; so the same sources made bytes that depended on the directories they were built in.
+ * checkout it is in (`orivon-ports/node_modules/x/index.js`) instead of from where that checkout is. esbuild names
+ * each module twice, in the comment above it and in the key of its wrapper, and a plugin may name a module of
+ * its own namespace by absolute path; so the same sources made bytes that depended on the directories they were
+ * built in.
  * `inputs` are the metafile's input paths, which are what esbuild prints; `roots` are `[name, directory]`
  * pairs. An input outside `cwd` and every root throws, and so does a root still named in the result: a
  * bundle with the place it was built in left in it is not one anybody else can reproduce.
@@ -63,9 +68,12 @@ export function stablePaths (text, inputs, { cwd, roots }) {
   let stable = text
   for (const input of new Set(inputs)) {
     const namespaced = NAMESPACED.exec(input)
+    // A namespaced name that is not an absolute path names no place on this machine (the shim names its require()
+    // wrappers by their place in the package), and resolving it against the working directory would invent one.
+    if (namespaced !== null && !isAbsolute(namespaced[2])) continue
     const prefix = namespaced === null ? '' : `${namespaced[1]}:`
     const path = realOf(namespaced === null ? resolve(cwd, input) : namespaced[2])
-    if (namespaced === null ? !inside(home, path) : isAbsolute(path)) {
+    if (namespaced !== null || !inside(home, path)) {
       const root = namespaced !== null && inside(home, path) ? ['source', home] : bases.find(([, dir]) => inside(dir, path))
       if (root === undefined) { stray.push(input); continue }
       const named = `${prefix}${root[0]}/${posix(relative(root[1], path))}`
@@ -86,11 +94,12 @@ export function stablePaths (text, inputs, { cwd, roots }) {
 
 /**
  * An esbuild plugin that rewrites each output file with `stablePaths`, after esbuild has written it. Last in
- * `plugins`; it turns `metafile` on and needs `write` left on. By default the checkouts are orivon-mvp
- * (`mvpRootOf`) and this repository, so a node-launch bundle that takes the shim from either is the same
- * bytes on a runner, a server and a laptop, and `orivon-port verify` can say MATCH anywhere.
+ * `plugins`; it turns `metafile` on and needs `write` left on. By default the roots are the installed shim
+ * package (`shimRoot`, named `orivon-shim`) and this repository, where npm puts the shim's own dependencies, so
+ * a node-launch bundle is the same bytes on a runner, a server and a laptop, and `orivon-port verify` can say
+ * MATCH anywhere.
  */
-export function stableBundlePaths ({ env = process.env, repoRoot = REPO_ROOT } = {}) {
+export function stableBundlePaths ({ shimDir = shimRoot(), repoRoot = REPO_ROOT } = {}) {
   return {
     name: 'orivon-stable-bundle-paths',
     setup (build) {
@@ -99,7 +108,7 @@ export function stableBundlePaths ({ env = process.env, repoRoot = REPO_ROOT } =
       const cwd = build.initialOptions.absWorkingDir ?? process.cwd()
       build.onEnd(async (result) => {
         if (result.errors.length > 0 || result.metafile === undefined) return
-        const roots = [['orivon-mvp', mvpRootOf(env, repoRoot)], ['orivon-ports', repoRoot]]
+        const roots = [['orivon-shim', shimDir], ['orivon-ports', repoRoot]]
         for (const output of Object.keys(result.metafile.outputs)) {
           const file = resolve(cwd, output)
           if (file.endsWith('.map')) continue
@@ -189,7 +198,7 @@ export function printBuildFailure (error, relativeTo = (path) => path) {
   const texts = (error.errors ?? []).map((entry) => entry.text)
   const builtins = unmappedBuiltins(texts)
   if (builtins.size > 0) {
-    console.error('The Orivon shim has no module for these Node builtins (orivon-mvp: src/shim/module-map.ts):')
+    console.error('The Orivon shim has no module for these Node builtins (@orivon/shim: src/shim/module-map.ts):')
     for (const [specifier, importers] of builtins) {
       console.error(`  ${specifier}, imported by ${[...new Set(importers.map(relativeTo))].join(', ')}`)
     }

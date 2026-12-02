@@ -1,4 +1,4 @@
-// What `require('electron')` gives upstream's modules: orivon-mvp's shim, plus
+// What `require('electron')` gives upstream's modules: Orivon's shim, plus
 // `remote`, which Electron 14 removed and upstream's main window still reads
 // (build/renderer/main.js). @electron/remote is that module's replacement, so
 // the same stand-in answers both (remote.js).

@@ -38,7 +38,7 @@ The sections below are for people working on the build.
 orivon-port run actualbudget
 ```
 
-Then open `http://127.0.0.1:8888` in Orivon and accept the prompt, or `actualbudget.orivonstack.eth` with the names file (the repository [`README.md`](../../README.md), Opening it by name). The build runs upstream's yarn scripts, so it needs `ORIVON_MVP_ROOT` (see the end of this page) and about 5 GB of memory; the first build installs upstream's whole monorepo.
+Then open `http://127.0.0.1:8888` in Orivon and accept the prompt, or `actualbudget.orivonstack.eth` with the names file (the repository [`README.md`](../../README.md), Opening it by name). The build runs upstream's yarn scripts, so it needs about 5 GB of memory; the first build installs upstream's whole monorepo.
 
 ## How it works
 
@@ -76,7 +76,7 @@ No listener, no embedded page, no device.
 
 ## Design notes
 
-**The backend is upstream's, unchanged.** Upstream's desktop build already produces one CommonJS file with everything bundled except `better-sqlite3` (`vite.desktop.config.mts`). The build re-bundles that file with esbuild and orivon-mvp's plugin, which points every Node builtin and `better-sqlite3` at the shim. The one thing the file asks of its location is `path.basename(__filename) === 'bundle.desktop.js'`, to find the files beside it (`fs/index.electron.ts`), so `esbuild.orivon.config.mjs` gives that file its `__dirname` and `__filename` on its first line, under the install tree in the app's files. Not one character of upstream's text is changed. The shim is part of the bundle: the build reads it from `ORIVON_MVP_ROOT` and the bundle carries it, so the SQL functions work on the Orivon that runs the bundle without the browser itself having them built.
+**The backend is upstream's, unchanged.** Upstream's desktop build already produces one CommonJS file with everything bundled except `better-sqlite3` (`vite.desktop.config.mts`). The build re-bundles that file with esbuild and the plugin of `@orivon/shim`, which points every Node builtin and `better-sqlite3` at the shim. The one thing the file asks of its location is `path.basename(__filename) === 'bundle.desktop.js'`, to find the files beside it (`fs/index.electron.ts`), so `esbuild.orivon.config.mjs` gives that file its `__dirname` and `__filename` on its first line, under the install tree in the app's files. Not one character of upstream's text is changed. The shim is part of the bundle: the build reads it from `ORIVON_MVP_ROOT` and the bundle carries it, so the SQL functions work on the Orivon that runs the bundle without the browser itself having them built.
 
 **The page forks the backend; there is no launcher page.** The renderer is the app's page. A classic script (`orivon/actual-backend.js`, bundled from `bridge/backend-entry.js` with the shim's `child_process`, `fs` and `fetch`) is added to the renderer's HTML, and the bridge's `ipcConnect` hands the renderer's messages to it. The backend starts when that script loads, while the renderer is still loading, not at the renderer's first message; messages wait until the backend has said `initApp` has returned (a message sent to a child before its listener exists is lost) and the install tree is written.
 
@@ -114,4 +114,4 @@ Also, with no catalogue row yet:
 - a forked child's `fetch` to a host granted on `https.connect`, with a custom request header and a request body, answered with the server's own CORS headers. A sync to a local server was run with a certificate that Chromium was told to trust, because a Worker's request is dialled by Chromium's network stack, not by Node's;
 - `child_process.fork(..., { serialization: 'advanced' })` carrying a `Uint8Array` both ways.
 
-At build time, an esbuild plugin at `$ORIVON_MVP_ROOT/src/shim/bundler/esbuild-plugin.ts` exporting `orivonShimPlugin()`, `shimAssets()` and `virtualRoot`.
+At build time, the esbuild plugin of the `@orivon/shim` package (this repository's devDependency), exporting `orivonShimPlugin()`, `shimAssets()` and `virtualRoot`.

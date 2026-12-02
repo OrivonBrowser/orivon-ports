@@ -108,8 +108,7 @@ The build fetches the page's IPFS node by its CID from trustless gateways (`IPFS
 `DECENTRAWIKI_IPFS_NODE_DIR=<folder>` takes a
 local copy instead: one that makes that CID is the published node (for a network whose resolver hijacks
 the gateways), any other a trial build the build names as one. It
-bundles `page/src/node/launch.js` with orivon-mvp's Node shim (`ORIVON_MVP_ROOT`, default
-`../orivon-mvp` beside this repository).
+bundles `page/src/node/launch.js` with Orivon's Node shim, the `@orivon/shim` package of this repository.
 
 The guide is built beside it, in `decentrawiki/source/decentrawiki-home/` of the build folder (`/tmp/orivon-ports-build/` by default); serve that
 directory with any static server to read it. A published wiki opens the editor at

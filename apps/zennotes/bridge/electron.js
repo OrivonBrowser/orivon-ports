@@ -1,4 +1,4 @@
-// What `import ... from 'electron'` gives upstream's preload and main modules: orivon-mvp's shim,
+// What `import ... from 'electron'` gives upstream's preload and main modules: Orivon's shim,
 // plus the two members the shim refuses that the preload needs. `contextBridge` publishes the
 // preload's object on `window`, as a classic script can; `webUtils.getPathForFile` answers an empty
 // path because a page is never given the path of a file the person dropped on it.

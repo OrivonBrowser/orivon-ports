@@ -218,24 +218,50 @@ describe('loadCompat', () => {
   afterEach(async () => { await rm(root, { recursive: true, force: true }) })
 
   it('says what it could not read instead of throwing', async () => {
-    const compat = await loadCompat(root)
+    const compat = await loadCompat(root, root)
     expect(compat.warnings.join('\n')).toContain(`${ELECTRON_TABLE} not found`)
     expect(compat.warnings.join('\n')).toContain(`${NODE_TABLE} not found`)
     expect(compat.warnings.join('\n')).toContain(`${NATIVE_TABLE} not found`)
     expect(compat.electron.size).toBe(0)
   })
 
-  it('reads the exports Node has per module from the file mvp keeps', async () => {
+  it('reads the exports Node has per module from the file the shim package keeps', async () => {
     await mkdir(join(root, 'src/shim'), { recursive: true })
     await writeFile(join(root, BUILTIN_EXPORTS), JSON.stringify({ modules: { fs: { functions: ['readFile'], data: ['constants'] } } }))
-    const compat = await loadCompat(root)
+    const compat = await loadCompat(root, root)
     expect([...compat.builtinExports.get('fs') ?? []].sort()).toEqual(['constants', 'readFile'])
   })
 
+  it('takes table 2a and the shim lists from the package, and tables 2b and 5 from the checkout', async () => {
+    const shim = await mkdtemp(join(tmpdir(), 'orivon-compat-shim-'))
+    try {
+      await mkdir(join(shim, 'docs/compatibility'), { recursive: true })
+      await writeFile(join(shim, NODE_TABLE), '| Module | Status | Backed by | What is there |\n|---|:--:|---|---|\n| `fs` | ⚠️ partial | `fs.ts` | 52 of 104 |\n')
+      // A copy of table 2a that an Orivon checkout may still hold is not read.
+      await mkdir(join(root, 'docs/planning/compatibility'), { recursive: true })
+      await writeFile(join(root, 'docs/planning/compatibility/table-2a-node-modules.md'), '| Module | Status | Backed by | What is there |\n|---|:--:|---|---|\n| `zlib` | ✅ built | `z.ts` | all |\n')
+      const compat = await loadCompat(root, shim)
+      expect(compat.shim).toBe(shim)
+      expect([...compat.nodeModules.keys()]).toEqual(['fs'])
+      expect(compat.warnings.join('\n')).toContain(`${ELECTRON_TABLE} not found under ${root}`)
+      expect(compat.warnings.join('\n')).not.toContain(`${NODE_TABLE} not found`)
+    } finally {
+      await rm(shim, { recursive: true, force: true })
+    }
+  })
+
+  it('warns, and judges no Node module, when the shim package is not installed', async () => {
+    const compat = await loadCompat(root, null)
+    expect(compat.shim).toBeNull()
+    expect(compat.warnings.join('\n')).toContain(`${NODE_TABLE} not found: @orivon/shim is not installed`)
+    expect(compat.nodeModules.size).toBe(0)
+    expect(compat.refusals.size).toBe(0)
+  })
+
   it('warns when a table is there but nothing in it parses', async () => {
-    await mkdir(join(root, 'docs/planning/compatibility'), { recursive: true })
+    await mkdir(join(root, 'docs/compatibility'), { recursive: true })
     await writeFile(join(root, NODE_TABLE), '| Module | Status |\n|---|---|\n| `fs` | no mark |\n')
-    const compat = await loadCompat(root)
+    const compat = await loadCompat(root, root)
     expect(compat.warnings.join('\n')).toContain('no rows could be read')
   })
 })

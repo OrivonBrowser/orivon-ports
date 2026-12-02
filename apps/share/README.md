@@ -136,8 +136,7 @@ orivon-port run share     # clones typage, builds, serves the page on 127.0.0.1:
 The build fetches Orivon's IPFS node by its CID from trustless gateways, every block checked
 (`IPFS_NODE` in [`build/build.mjs`](build/build.mjs)); `SHARE_IPFS_NODE_DIR=<folder>` takes a
 local copy instead, which must make that CID to be the published node. The build bundles the node
-launcher with orivon-mvp's Node shim (`ORIVON_MVP_ROOT`, default `../orivon-mvp` beside this
-repository).
+launcher with Orivon's Node shim, the `@orivon/shim` package of this repository.
 
 ## What it needs from orivon-mvp
 

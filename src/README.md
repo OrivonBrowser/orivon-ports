@@ -39,10 +39,10 @@ already did by hand.
 | `ipc-main.ts` | The `ipcMain` handler behind a channel, the APIs it reaches, and whether it only returns a literal or only stores |
 | `ipc-sends.ts` | Where main sends a channel, and whether a one-window browser ever triggers each send |
 | `usage-scan.ts` | What an app's own source asks of Orivon, over the whole clone, with each file's role (main, preload, renderer) |
-| `compat-tables.ts` | Reading orivon-mvp's compatibility tables and its generated refusal lists, found at run time |
+| `compat-tables.ts` | Reading Orivon's compatibility tables (the Electron and native-package tables from an orivon-mvp checkout, the Node-module table and the generated refusal lists from the installed `@orivon/shim`), found at run time |
 | `feasibility.ts` | Joining the scan to the tables: the verdicts, and recon's "What Orivon can run" section |
 | `bridge/` | The bridge kit: the member declaration, the behaviour catalog, and the composer ([its own README](bridge/README.md)) |
-| `build/` | `webpack-kit.cjs`, `esbuild-kit.mjs` and `ngsw-kit.mjs`, what an app's build wrapper, esbuild config or Angular service worker step calls instead of repeating itself |
+| `build/` | `webpack-kit.cjs`, `esbuild-kit.mjs` and `ngsw-kit.mjs`, what an app's build wrapper, esbuild config or Angular service worker step calls instead of repeating itself; `esbuild-kit.mjs` loads the shim plugin of `@orivon/shim` |
 | `orivon-hint/` | What a visitor in another browser is told: a landing in place of an app that needs Orivon, or a corner pill ([its own README](orivon-hint/README.md)) |
 | `testing/` | `bridge-harness.ts`: one realm per test, running the composed bridge |
 | `scaffold.ts` | `new <app>`, from `templates/` |
@@ -56,7 +56,7 @@ run**: every Electron export and member, Node module and member, spawned program
 package the app's own source uses. Uses in code that runs in Orivon get Orivon's verdict and the
 table row it came from; uses found only in `main` or `preload` files, which a port never runs, are
 listed last as bridge hints (the table's instead-text) and are not counted; a dependency no file imports is listed apart, with the verdict it would get, and not counted either. Verdicts are read from
-orivon-mvp's compatibility tables when the command runs.
+Orivon's compatibility tables when the command runs.
 
 For a preload of named members, a section **Suggested buckets** comes before it: per member the
 channel, the `ipcMain` handler (`file:line`), the Electron and Node APIs the handler calls, and a
@@ -65,22 +65,25 @@ is unchanged.
 
 | Flag | Effect |
 |---|---|
-| `--mvp <path>` | The orivon-mvp checkout to read; it must exist and hold the tables, or the command exits 1. Without the flag: `ORIVON_MVP_ROOT`, else `../orivon-mvp` beside this repository; with none found, the report lists the usage and says verdicts need a checkout |
+| `--mvp <path>` | The orivon-mvp checkout to read the Electron and native-package tables from; it must exist and hold them, or the command exits 1. Without the flag: `ORIVON_MVP_ROOT`, else `../orivon-mvp` beside this repository; with none found, the report lists the usage and says verdicts need a checkout. The Node-module table and the generated refusal lists come from the installed `@orivon/shim` package, whichever way this flag is set |
 | `--json` | The recon report and its verdicts as one JSON object, for a program (`feasibility.verdicts[]` with `runs`, `feasibility.counts` for running uses only, `feasibility.droppedCount`; `suggestions.members[]` with the evidence and the suggestion per member). The `--emit` messages then go to stderr |
 | `--emit <app>`, `--global <name>` | Write the member list into `apps/<app>/bridge/members.json` |
 
 The tables read are `table-2b-electron.md` (Electron exports, members and the packages that wrap
-Electron), `table-2a-node-modules.md`, `table-5-native-modules.md`, and the member names listed in
-`src/shim/**/generated/*.ts`. The files are read, never imported. `compat-drift.test.ts` parses
-the real tables when a checkout is present and fails if the parsers read less than they should.
+Electron) and `table-5-native-modules.md`, in an orivon-mvp checkout under `docs/planning/compatibility/`;
+and `table-2a-node-modules.md` (under `docs/compatibility/`), `src/shim/node-builtin-exports.generated.json`
+and the member names listed in `src/shim/**/generated/*.ts`, in the `@orivon/shim` package. The files are read,
+never imported. `compat-drift.test.ts` parses the real tables when a checkout and the package are present and
+fails if the parsers read less than they should.
 
 ## Design notes
 
-**The verdicts are read from orivon-mvp when `recon` runs, and no copy of them is kept here.** A
-copy of "dialog is missing" would be true on the day it was written and wrong the day mvp builds
+**The verdicts are read from Orivon's own files when `recon` runs, and no copy of them is kept here.** A
+copy of "dialog is missing" would be true on the day it was written and wrong the day Orivon builds
 `dialog`, and nothing would say so; the porter would then work around a gap that no longer exists,
-or trust a feature that has gone. The tables are the one place mvp records what works, with a
-test of its own behind each row, so recon points at them. The cost is a parser for four table
+or trust a feature that has gone. The tables are the one place Orivon records what works, with a
+test of its own behind each row, so recon points at them: orivon-mvp's for the Electron surface, the
+`@orivon/shim` package's for the Node surface, which that package owns. The cost is a parser for four table
 shapes; `compat-drift.test.ts` is what makes a change to those shapes loud in whichever repository
 made it. A name with no row is reported as "not in Orivon's tables", never guessed.
 

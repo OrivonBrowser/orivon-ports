@@ -1,43 +1,36 @@
 // The esbuild kit's gates, each handed the shape change or violation it exists
 // to catch: a quiet pass here is a bundle that differs from the one meant.
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { checkMetafile, loadShimPlugin, printBuildFailure, printWarnings, readFiles, stampOf, unmappedBuiltins } from './esbuild-kit.mjs'
+import { checkMetafile, loadShimPlugin, printBuildFailure, printWarnings, readFiles, shimRoot, stampOf, unmappedBuiltins } from './esbuild-kit.mjs'
 
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text)
 
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('loadShimPlugin', () => {
-  function checkout (source: string | null): string {
-    const root = mkdtempSync(join(tmpdir(), 'esbuild-kit-mvp-'))
-    if (source !== null) {
-      mkdirSync(join(root, 'src', 'shim', 'bundler'), { recursive: true })
-      writeFileSync(join(root, 'src', 'shim', 'bundler', 'esbuild-plugin.ts'), source)
-    }
-    return root
-  }
-
-  it('imports the plugin module from the checkout ORIVON_MVP_ROOT names', async () => {
-    const root = checkout('export function orivonShimPlugin () { return { name: "shim" } }\nexport const virtualRoot = "/v"\n')
-    const plugin = await loadShimPlugin({ ORIVON_MVP_ROOT: root })
-    expect(plugin.orivonShimPlugin()).toEqual({ name: 'shim' })
-    expect(plugin.virtualRoot).toBe('/v')
+  it('imports the plugin module of the installed @orivon/shim package', async () => {
+    const plugin = await loadShimPlugin()
+    expect(typeof plugin.orivonShimPlugin).toBe('function')
+    expect(typeof plugin.shimAssets).toBe('function')
+    expect(plugin.virtualRoot).toBe('/orivon/app')
+    expect(plugin.orivonShimPlugin().name).toBeTypeOf('string')
   })
 
-  it('falls back to the checkout beside this repository, and says where it looked', async () => {
-    const repo = mkdtempSync(join(tmpdir(), 'esbuild-kit-repo-'))
-    await expect(loadShimPlugin({}, join(repo, 'orivon-ports'))).rejects.toThrow(/orivon-mvp.*esbuild-plugin\.ts does not exist.*ORIVON_MVP_ROOT/s)
+  it('finds the package from this repository, never from the folder a build runs in', () => {
+    const root = shimRoot()
+    expect(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).name).toBe('@orivon/shim')
+    expect(existsSync(join(root, 'src', 'shim', 'bundler', 'index.js'))).toBe(true)
+    const before = process.cwd()
+    process.chdir(mkdtempSync(join(tmpdir(), 'esbuild-kit-cwd-')))
+    try { expect(shimRoot()).toBe(root) } finally { process.chdir(before) }
   })
 
-  it('names a checkout without the bundler', async () => {
-    await expect(loadShimPlugin({ ORIVON_MVP_ROOT: checkout(null) })).rejects.toThrow(/does not exist\. Set ORIVON_MVP_ROOT/)
-  })
-
-  it('refuses a plugin module that stopped exporting orivonShimPlugin', async () => {
-    await expect(loadShimPlugin({ ORIVON_MVP_ROOT: checkout('export const other = 1\n') })).rejects.toThrow(/no longer exports orivonShimPlugin/)
+  it('says what to run when the package is not installed', async () => {
+    await expect(loadShimPlugin('@orivon/shim-not-installed')).rejects.toThrow(/@orivon\/shim-not-installed is not installed: run `npm install`/)
+    expect(() => shimRoot('@orivon/shim-not-installed')).toThrow(/is not installed/)
   })
 })
 
@@ -139,7 +132,7 @@ describe('what a build says', () => {
       ]
     }, (path: string) => path.slice(3))
     expect(error.mock.calls.map((call) => call[0])).toEqual([
-      'The Orivon shim has no module for these Node builtins (orivon-mvp: src/shim/module-map.ts):',
+      'The Orivon shim has no module for these Node builtins (@orivon/shim: src/shim/module-map.ts):',
       '  tty, imported by a.js',
       'Could not resolve "left-pad"'
     ])

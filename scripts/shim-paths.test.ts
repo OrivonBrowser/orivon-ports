@@ -18,7 +18,7 @@ describe('shimPathProblems', () => {
 
   it('names a plugins list that leaves stableBundlePaths() out', () => {
     expect(shimPathProblems(wrapper('await esbuild.build({\n  plugins: [orivonShimPlugin()]\n})'))).toEqual([
-      'apps/x/esbuild.orivon.config.mjs:4: the plugins list passes orivonShimPlugin() and does not end with stableBundlePaths(), so the bundle names the folder orivon-mvp was checked out in (src/build/esbuild-kit.mjs)'
+      'apps/x/esbuild.orivon.config.mjs:4: the plugins list passes orivonShimPlugin() and does not end with stableBundlePaths(), so the bundle names the folder the shim was installed in (src/build/esbuild-kit.mjs)'
     ])
   })
 

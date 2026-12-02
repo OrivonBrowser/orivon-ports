@@ -82,8 +82,9 @@ a file imports it), what the file imports (a main-process export taken from `ele
 main, `contextBridge` makes it preload), then a narrow name (`src/main/`, `src/preload/`,
 `electron/`, a `*Preloader` directory, `preload.*`, `electron-main.*`); then the root that holds it.
 A package is dropped only when every import of it the scan saw is in main or preload code. The
-section reads `../orivon-mvp` (or `ORIVON_MVP_ROOT`, or `--mvp <path>`, which must exist), and
-`--json` prints it for a program, each verdict carrying `runs` and `declared`.
+section reads the Electron and native-package tables from `../orivon-mvp` (or `ORIVON_MVP_ROOT`, or `--mvp <path>`, which must
+exist) and the Node-module table from the installed `@orivon/shim` package, and `--json` prints it
+for a program, each verdict carrying `runs` and `declared`.
 
 ## Step 1 — read the recon
 
@@ -289,7 +290,7 @@ app's own grants (orivon-mvp's ADR-0040). What a port ships for each, as Orivon 
   it for `wasm32-wasip1`: a threaded build (`wasm32-wasip1-threads`) and one exporting `_start`
   refuse by name. Its file calls work only in a forked child of an app whose manifest sets
   `crossOriginIsolated: true`, and an addon over 8 MB loads on the page only after
-  `preloadAddon(path)`. orivon-mvp's `src/shim/addon/README.md` has the rest. A napi-rs
+  `preloadAddon(path)`. The shim package's `src/shim/addon/README.md` has the rest. A napi-rs
   package that publishes a `-wasm32-wasi` build needs none of this: npm installs that build as an
   optional dependency, a bundler that takes the `browser` field picks that build's own loader, and
   it runs, threads included, once the manifest sets `crossOriginIsolated: true`.
@@ -304,7 +305,7 @@ app's own grants (orivon-mvp's ADR-0040). What a port ships for each, as Orivon 
   A program has one thread: one that starts threads runs once its port makes it single-threaded.
   Every file call is a round trip to Orivon's broker, so a program that makes a dozen per
   operation is slow here: one that uses SQLite opens its database with the `unix-none` VFS and
-  `PRAGMA locking_mode = EXCLUSIVE` when it is the database's only user. orivon-mvp's
+  `PRAGMA locking_mode = EXCLUSIVE` when it is the database's only user. The shim package's
   `src/shim/wasi-p2/README.md` has the rest.
 - **`fork`** imports the app's own module from its served path into a Worker with the Node shim.
   In an app whose manifest sets `crossOriginIsolated: true`, every synchronous `fs` call and
@@ -332,7 +333,7 @@ for Node builtins, `electron` and `@electron/remote` directly, and main relays b
 to declare; the port bundles its renderer code and stands in for its main process:
 
 - **Build for Node, never for the browser.** Bundle with esbuild's `platform: 'node'` and
-  orivon-mvp's plugin, because Electron's `require()` resolves as Node does and ignores every
+  the shim's plugin, because Electron's `require()` resolves as Node does and ignores every
   package's `browser` field. A browser build swaps in what a package ships for a web page, which is
   often the crippled half of it (webtorrent's maps TCP, the DHT and its HTTP server to nothing), and
   the port then behaves unlike the app. Make the build fail when a module only Node resolution
@@ -357,7 +358,7 @@ preload to bridge. Its server runs unmodified in a Worker of the Orivon app, and
 what that server serves:
 
 - **Take the plumbing from the kit.** [`src/build/esbuild-kit.mjs`](../src/build/esbuild-kit.mjs)
-  finds orivon-mvp's plugin (`loadShimPlugin`), gates a bundle on the inputs its metafile holds
+  loads the plugin of the `@orivon/shim` package (`loadShimPlugin`), gates a bundle on the inputs its metafile holds
   (`checkMetafile`), stamps an install tree (`readFiles`, `stampOf`) and prints a failed build, the
   shim's missing builtins included (`printBuildFailure`). A bundle that takes the shim
   ends its `plugins` with `stableBundlePaths()`: esbuild names every module by its path in a
@@ -370,9 +371,12 @@ what that server serves:
 - **Bundle the server's sources with esbuild, not its compiled output.** A compiler turns
   `` import(`./dir/${name}`) `` into `require(name)`, which no bundler follows; esbuild on the
   TypeScript resolves the whole directory. Use `platform: 'node'`, since a `browser` build swaps
-  in transports that throw or change, and add orivon-mvp's plugin (`orivonShimPlugin()`, found through
-  `ORIVON_MVP_ROOT`) so every Node builtin resolves to the shim. A builtin the shim lacks fails the
-  build naming the importer: that list is what orivon-mvp still has to build, so do not stub one here.
+  in transports that throw or change, and add the plugin of `@orivon/shim` (`orivonShimPlugin()`, through
+  `loadShimPlugin`) so every Node builtin resolves to the shim. A builtin the shim lacks fails the
+  build naming the importer: that list is what the shim still has to build, so do not stub one here.
+  The plugin and the shim's own files come from the package in `node_modules`; to build against a shim
+  that is not released, link a checkout of orivon-shim into the dependency
+  (`npm install --no-save <path>`, after `npm install` in that checkout).
 - **Make the bundle's gates throw.** Any `require` left in the output that is not on a declared, commented
   list, and any module the server loads by a computed name that is missing from the metafile, fail the
   build. Prove each one fails on a real violation before committing it.

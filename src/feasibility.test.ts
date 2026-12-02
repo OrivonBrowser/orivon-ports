@@ -41,6 +41,7 @@ const REFUSALS = [
 
 let clone: string
 let mvp: string
+let shim: string
 const put = async (root: string, rel: string, text: string): Promise<void> => {
   await mkdir(join(root, rel, '..'), { recursive: true })
   await writeFile(join(root, rel), text)
@@ -50,9 +51,10 @@ beforeEach(async () => {
   clone = await mkdtemp(join(tmpdir(), 'orivon-feas-clone-'))
   mvp = await mkdtemp(join(tmpdir(), 'orivon-feas-mvp-'))
   await put(mvp, 'docs/planning/compatibility/table-2b-electron.md', ELECTRON)
-  await put(mvp, 'docs/planning/compatibility/table-2a-node-modules.md', NODE)
   await put(mvp, 'docs/planning/compatibility/table-5-native-modules.md', NATIVE)
-  await put(mvp, 'src/shim/fs/generated/fs.ts', REFUSALS)
+  shim = await mkdtemp(join(tmpdir(), 'orivon-feas-shim-'))
+  await put(shim, 'docs/compatibility/table-2a-node-modules.md', NODE)
+  await put(shim, 'src/shim/fs/generated/fs.ts', REFUSALS)
   // main only: Menu, powerMonitor, app, fs.watch, child_process, keytar; preload only: shell;
   // renderer only: clipboard, serialport; main and renderer both: dialog and fs.
   await put(clone, 'src/main/index.js', [
@@ -75,12 +77,13 @@ beforeEach(async () => {
 afterEach(async () => {
   await rm(clone, { recursive: true, force: true })
   await rm(mvp, { recursive: true, force: true })
+  await rm(shim, { recursive: true, force: true })
 })
 
 describe('assess and formatFullRecon', () => {
   it('judges what runs in Orivon and lists main and preload uses as bridge hints', async () => {
     const report = await recon(clone)
-    const feasibility = await assess(clone, report, { mvp })
+    const feasibility = await assess(clone, report, { mvp, shim })
     const text = formatFullRecon(report, clone, feasibility)
 
     expect(text.indexOf('# Port recon')).toBeLessThan(text.indexOf('## What Orivon can run'))
@@ -117,7 +120,7 @@ describe('assess and formatFullRecon', () => {
 
   it('opens with one count line that leaves the dropped uses out', async () => {
     const report = await recon(clone)
-    const feasibility = await assess(clone, report, { mvp })
+    const feasibility = await assess(clone, report, { mvp, shim })
     const text = formatFullRecon(report, clone, feasibility)
     expect(feasibility.counts).toEqual({ missing: 2, excluded: 1, unknown: 0, limits: 1, works: 1 })
     expect(feasibility.declaredCount).toBe(1)
@@ -131,7 +134,7 @@ describe('assess and formatFullRecon', () => {
       await put(server, 'lib/main/server.js', "const fs = require('fs')\nfs.watch(p); process.platform; require('zlib').brotliDecompress(b)")
       await put(server, 'lib/preload/p.js', "require('fs').readFileSync(p)")
       const report = await recon(server)
-      const feasibility = await assess(server, report, { mvp })
+      const feasibility = await assess(server, report, { mvp, shim })
       expect(feasibility.droppedCount).toBe(0)
       expect(feasibility.verdicts.every((verdict) => verdict.runs)).toBe(true)
     } finally {
@@ -151,7 +154,7 @@ describe('assess and formatFullRecon', () => {
       try {
         await put(dir, 'src/renderer/a.js', `const { app } = require('electron')\n${source}`)
         const report = await recon(dir)
-        const found = (await assess(dir, report, { mvp })).verdicts.find((verdict) => verdict.api === 'app.getPath')
+        const found = (await assess(dir, report, { mvp, shim })).verdicts.find((verdict) => verdict.api === 'app.getPath')
         return (found?.rows ?? []).map((row) => row.status)
       } finally {
         await rm(dir, { recursive: true, force: true })
@@ -165,7 +168,7 @@ describe('assess and formatFullRecon', () => {
 
   it('keeps the recon report above it unchanged', async () => {
     const report = await recon(clone)
-    const full = formatFullRecon(report, clone, await assess(clone, report, { mvp }))
+    const full = formatFullRecon(report, clone, await assess(clone, report, { mvp, shim }))
     const { formatRecon } = await import('./recon.ts')
     expect(full.startsWith(formatRecon(report, clone))).toBe(true)
   })
@@ -185,15 +188,32 @@ describe('assess and formatFullRecon', () => {
 
   it('finds the checkout through ORIVON_MVP_ROOT, and --mvp wins over it', async () => {
     const report = await recon(clone)
-    const viaEnv = await assess(clone, report, { env: { ORIVON_MVP_ROOT: mvp } })
+    const viaEnv = await assess(clone, report, { env: { ORIVON_MVP_ROOT: mvp }, shim })
     expect(viaEnv.mvp).toMatchObject({ found: true, from: 'ORIVON_MVP_ROOT' })
     const flagWins = await assess(clone, report, { mvp: join(clone, 'nowhere'), env: { ORIVON_MVP_ROOT: mvp } })
     expect(flagWins.mvp).toMatchObject({ found: false, from: '--mvp' })
   })
 
+  it('names the shim package the Node-module table came from', async () => {
+    const report = await recon(clone)
+    const feasibility = await assess(clone, report, { mvp, shim })
+    expect(feasibility.shim).toBe(shim)
+    expect(formatFullRecon(report, clone, feasibility)).toContain(`from the Node-module table of the installed \`@orivon/shim\` package at \`${shim}\``)
+  })
+
+  it('says the shim package is missing, and leaves its Node modules without a verdict, when it is not installed', async () => {
+    const report = await recon(clone)
+    const feasibility = await assess(clone, report, { mvp, shim: null })
+    const text = formatFullRecon(report, clone, feasibility)
+    expect(feasibility.shim).toBeNull()
+    expect(text).toContain('table-2a-node-modules.md not found: @orivon/shim is not installed')
+    expect(text).toContain('(not installed)')
+    expect(feasibility.verdicts.find((verdict) => verdict.api === 'fs')).toMatchObject({ category: 'unknown' })
+  })
+
   it('is plain JSON a program can read', async () => {
     const report = await recon(clone)
-    const feasibility = JSON.parse(JSON.stringify(await assess(clone, report, { mvp }))) as { counts: Record<string, number>; verdicts: { api: string; category: string }[] }
+    const feasibility = JSON.parse(JSON.stringify(await assess(clone, report, { mvp, shim }))) as { counts: Record<string, number>; verdicts: { api: string; category: string }[] }
     expect(feasibility.counts['missing']).toBeGreaterThan(0)
     expect(feasibility.verdicts.find((verdict) => verdict.api === 'dialog.showOpenDialog')).toMatchObject({ category: 'missing', runs: true })
     expect(feasibility.verdicts.find((verdict) => verdict.api === 'Menu')).toMatchObject({ category: 'dropped', runs: false })
@@ -202,7 +222,7 @@ describe('assess and formatFullRecon', () => {
   it('warns, and still reports, when a table has gone', async () => {
     await rm(join(mvp, 'docs/planning/compatibility/table-5-native-modules.md'))
     const report = await recon(clone)
-    const text = formatFullRecon(report, clone, await assess(clone, report, { mvp }))
+    const text = formatFullRecon(report, clone, await assess(clone, report, { mvp, shim }))
     expect(text).toContain('**Warning:**')
     expect(text).toContain('table-5-native-modules.md not found')
     expect(text).toContain('`dialog.showOpenDialog`')

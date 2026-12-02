@@ -23,7 +23,7 @@ describe('installFileProblems', () => {
 
 describe('metafileProblems', () => {
   const backend = 'packages/loot-core/lib-dist/electron/bundle.desktop.js'
-  const adapter = '../orivon-mvp/src/shim/sqlite/better-sqlite3.ts'
+  const adapter = 'node_modules/@orivon/shim/src/shim/sqlite/better-sqlite3.ts'
   it('passes a bundle that holds the backend and the shim\'s adapter', () => {
     expect(metafileProblems([backend, adapter], backend)).toEqual([])
   })

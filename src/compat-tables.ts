@@ -1,10 +1,12 @@
 import { readdir, readFile } from 'node:fs/promises'
-import { join, relative, resolve, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { REPO_ROOT } from './paths.ts'
 
-// Orivon's own compatibility tables, read as files at run time. Nothing here
-// imports from orivon-mvp and nothing is copied from it: src/README.md, Design
-// notes, says why.
+// Orivon's own compatibility tables, read as files at run time: the Electron and native-package
+// tables from an Orivon checkout, the Node-module table and the shim's generated lists from the
+// installed `@orivon/shim` package. Nothing here imports from either and nothing is copied from
+// them: src/README.md, Design notes, says why.
 
 export type Status = 'works' | 'limits' | 'excluded' | 'missing'
 
@@ -17,7 +19,7 @@ export interface Row {
   readonly instead: string
   /** The first cell, trimmed: what the row is about. */
   readonly label: string
-  /** The table's file name, relative to the mvp root. */
+  /** The table's file name, relative to the root it was read from (an Orivon checkout, or the shim package for table 2a). */
   readonly table: string
   readonly line: number
   /** The row is the export's own (a bold name), so every member below it inherits a missing or excluded verdict. */
@@ -45,7 +47,10 @@ export interface Refusals {
 }
 
 export interface Compat {
+  /** The Orivon checkout the Electron and native-package tables were read from. */
   readonly root: string
+  /** The installed `@orivon/shim` package, or null when it is not installed. */
+  readonly shim: string | null
   readonly electron: Index
   readonly electronPackages: Index
   readonly nodeModules: Index
@@ -53,18 +58,23 @@ export interface Compat {
   /** Trailing-`/*` names of table 5 (`@noble/*`), matched by prefix. */
   readonly nativeGlobs: readonly { readonly prefix: string; readonly rows: readonly Row[] }[]
   readonly refusals: ReadonlyMap<string, Refusals>
-  /** The members Node exports per module, as orivon-mvp records them; empty when its file is absent. */
+  /** The members Node exports per module, as the shim package records them; empty when its file is absent. */
   readonly builtinExports: ReadonlyMap<string, ReadonlySet<string>>
   readonly stats: Readonly<Record<'electron' | 'electronPackages' | 'nodeModules' | 'nativePackages', TableStats>> & { readonly refusalModules: number }
   /** What could not be read, in words: a missing file, a table that parsed to nothing. */
   readonly warnings: readonly string[]
 }
 
+/** Where an Orivon checkout keeps the tables that stay with it (2b, 5), and the shim package the table of Node modules (2a). */
 export const TABLE_DIR = 'docs/planning/compatibility'
+export const SHIM_TABLE_DIR = 'docs/compatibility'
 export const ELECTRON_TABLE = `${TABLE_DIR}/table-2b-electron.md`
-export const NODE_TABLE = `${TABLE_DIR}/table-2a-node-modules.md`
 export const NATIVE_TABLE = `${TABLE_DIR}/table-5-native-modules.md`
+/** Relative to the shim package. */
+export const NODE_TABLE = `${SHIM_TABLE_DIR}/table-2a-node-modules.md`
+/** Relative to the shim package. */
 export const BUILTIN_EXPORTS = 'src/shim/node-builtin-exports.generated.json'
+export const SHIM_PACKAGE = '@orivon/shim'
 export const MVP_ENV = 'ORIVON_MVP_ROOT'
 
 const STATUS_BY_MARK: Readonly<Record<string, Status>> = { '✅': 'works', '⚠': 'limits', '🚫': 'excluded', '❌': 'missing' }
@@ -378,17 +388,30 @@ export function mvpCandidate (flagValue?: string, env: NodeJS.ProcessEnv = proce
   return { path: resolve(REPO_ROOT, '..', 'orivon-mvp'), from: 'the sibling checkout of this repository' }
 }
 
+/** Where the `@orivon/shim` package is installed, found from this repository; null when it is not. */
+export function shimPackage (): string | null {
+  try {
+    return dirname(fileURLToPath(import.meta.resolve(`${SHIM_PACKAGE}/package.json`)))
+  } catch {
+    return null
+  }
+}
+
 const read = (root: string, file: string): Promise<string | undefined> => readFile(join(root, file), 'utf8').catch(() => undefined)
 
-/** Reads the tables under `root`. A file that is absent or parses to nothing becomes a warning, never a throw. */
-export async function loadCompat (root: string): Promise<Compat> {
+/**
+ * Reads tables 2b, 2c and 5 under `root` (an Orivon checkout), and table 2a, the generated refusal lists and the
+ * exports Node has per module under `shim` (the installed package by default; null for none). A file that is
+ * absent or parses to nothing becomes a warning, never a throw.
+ */
+export async function loadCompat (root: string, shim: string | null = shimPackage()): Promise<Compat> {
   const warnings: string[] = []
   const empty = (): TableStats => ({ rows: 0, skipped: 0, unplaced: 0, names: 0, statuses: [] })
   const blank = { index: new Map() as Index, stats: empty() }
-  const take = async <T extends { index: Index; stats: TableStats }>(label: string, file: string, parse: (text: string, table: string) => T, fallback: T): Promise<T> => {
-    const text = await read(root, file)
+  const take = async <T extends { index: Index; stats: TableStats }>(label: string, base: string | null, file: string, parse: (text: string, table: string) => T, fallback: T): Promise<T> => {
+    const text = base === null ? undefined : await read(base, file)
     if (text === undefined) {
-      if (!warnings.some((warning) => warning.startsWith(`${file} not found`))) warnings.push(`${file} not found under ${root}`)
+      if (!warnings.some((warning) => warning.startsWith(`${file} not found`))) warnings.push(base === null ? `${file} not found: ${SHIM_PACKAGE} is not installed (run \`npm install\` in this repository)` : `${file} not found under ${base}`)
       return fallback
     }
     const parsed = parse(text, file)
@@ -396,28 +419,32 @@ export async function loadCompat (root: string): Promise<Compat> {
     if (parsed.stats.skipped > 0) warnings.push(`${label} (${file}): ${String(parsed.stats.skipped)} row(s) skipped as malformed`)
     return parsed
   }
-  const electron = await take('table 2b', ELECTRON_TABLE, parseElectronTable, blank)
-  const wrappers = await take('table 2c', ELECTRON_TABLE, parseElectronPackages, blank)
-  const node = await take('table 2a', NODE_TABLE, parseNodeModules, blank)
-  const native = await take('table 5', NATIVE_TABLE, parseNativeModules, { ...blank, globs: [] })
+  const electron = await take('table 2b', root, ELECTRON_TABLE, parseElectronTable, blank)
+  const wrappers = await take('table 2c', root, ELECTRON_TABLE, parseElectronPackages, blank)
+  const node = await take('table 2a', shim, NODE_TABLE, parseNodeModules, blank)
+  const native = await take('table 5', root, NATIVE_TABLE, parseNativeModules, { ...blank, globs: [] })
 
   const refusals = new Map<string, Refusals>()
-  for (const path of await generatedFiles(join(root, 'src', 'shim'))) {
-    const parsed = parseRefusals(await readFile(path, 'utf8').catch(() => ''), relative(root, path).split(sep).join('/'))
-    if (parsed !== undefined) refusals.set(parsed.module, parsed)
+  if (shim !== null) {
+    for (const path of await generatedFiles(join(shim, 'src', 'shim'))) {
+      const parsed = parseRefusals(await readFile(path, 'utf8').catch(() => ''), relative(shim, path).split(sep).join('/'))
+      if (parsed !== undefined) refusals.set(parsed.module, parsed)
+    }
   }
   if (refusals.size === 0) warnings.push('src/shim/**/generated/*.ts: no member-level refusal lists found')
 
   const builtinExports = new Map<string, Set<string>>()
+  const listing = shim === null ? undefined : await read(shim, BUILTIN_EXPORTS)
   try {
-    const parsed = JSON.parse(await readFile(join(root, BUILTIN_EXPORTS), 'utf8')) as { modules?: Record<string, { functions?: string[]; data?: string[] }> }
+    const parsed = JSON.parse(listing ?? '{}') as { modules?: Record<string, { functions?: string[]; data?: string[] }> }
     for (const [module, listed] of Object.entries(parsed.modules ?? {})) builtinExports.set(module, new Set([...listed.functions ?? [], ...listed.data ?? []]))
   } catch {
-    // Without the file the caller falls back to asking Node itself.
+    // Without a readable file the caller falls back to asking Node itself.
   }
 
   return {
     root,
+    shim,
     electron: electron.index,
     electronPackages: wrappers.index,
     nodeModules: node.index,
