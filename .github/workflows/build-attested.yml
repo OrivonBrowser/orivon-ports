@@ -115,7 +115,7 @@ jobs:
           TARBALL: ${{ steps.pack.outputs.tarball }}
         run: |
           bundle="$(jq -r .bundleHash "out/$APP/static/.well-known/orivon-ddoc.json")"
-          shim="$(jq -r '.packages["node_modules/@orivon/shim"].resolved' package-lock.json)"
+          shim="$(jq -r '.packages["node_modules/orivon-shim"].resolved' package-lock.json)"
           sum="$(sha256sum "$TARBALL" | cut -d' ' -f1)"
           {
             echo "## $APP"
@@ -123,7 +123,7 @@ jobs:
             echo "| | |"
             echo "|---|---|"
             echo "| orivon-ports commit | \`$GITHUB_SHA\` |"
-            echo "| @orivon/shim (the shim the build bundles) | \`$shim\` |"
+            echo "| orivon-shim (the shim the build bundles) | \`$shim\` |"
             echo "| bundle hash | \`$bundle\` |"
             echo "| content hash (the record's) | \`$CONTENT_HASH\` |"
             echo "| CID | \`$CID\` |"

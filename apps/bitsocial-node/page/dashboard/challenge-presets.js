@@ -5,7 +5,7 @@
 
 /** @type {readonly Readonly<Preset>[]} */
 export const PRESETS = Object.freeze([
-  { name: '@orivon/id-challenge', title: 'Require an Orivon ID', short: 'Orivon ID' }
+  { name: 'orivon-id-challenge', title: 'Require an Orivon ID', short: 'Orivon ID' }
 ])
 
 /** @param {string} name @returns {Preset | undefined} */

@@ -2,7 +2,7 @@
 // pure function over its text.
 //
 // An unminified esbuild bundle names each module by its path, and the Node shim
-// comes from the `@orivon/shim` package in `node_modules`, so a wrapper that
+// comes from the `orivon-shim` package in `node_modules`, so a wrapper that
 // bundles the shim without `stableBundlePaths()` (src/build/esbuild-kit.mjs)
 // writes the folder of that install into the tree. The tree's hash is then the machine's, and an
 // independent build cannot confirm a published one. A wrapper is a file under

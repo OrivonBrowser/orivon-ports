@@ -5,7 +5,7 @@ import { REPO_ROOT } from './paths.ts'
 
 // Orivon's own compatibility tables, read as files at run time: the Electron and native-package
 // tables from an Orivon checkout, the Node-module table and the shim's generated lists from the
-// installed `@orivon/shim` package. Nothing here imports from either and nothing is copied from
+// installed `orivon-shim` package. Nothing here imports from either and nothing is copied from
 // them: src/README.md, Design notes, says why.
 
 export type Status = 'works' | 'limits' | 'excluded' | 'missing'
@@ -49,7 +49,7 @@ export interface Refusals {
 export interface Compat {
   /** The Orivon checkout the Electron and native-package tables were read from. */
   readonly root: string
-  /** The installed `@orivon/shim` package, or null when it is not installed. */
+  /** The installed `orivon-shim` package, or null when it is not installed. */
   readonly shim: string | null
   readonly electron: Index
   readonly electronPackages: Index
@@ -74,7 +74,7 @@ export const NATIVE_TABLE = `${TABLE_DIR}/table-5-native-modules.md`
 export const NODE_TABLE = `${SHIM_TABLE_DIR}/table-2a-node-modules.md`
 /** Relative to the shim package. */
 export const BUILTIN_EXPORTS = 'src/shim/node-builtin-exports.generated.json'
-export const SHIM_PACKAGE = '@orivon/shim'
+export const SHIM_PACKAGE = 'orivon-shim'
 export const MVP_ENV = 'ORIVON_MVP_ROOT'
 
 const STATUS_BY_MARK: Readonly<Record<string, Status>> = { '✅': 'works', '⚠': 'limits', '🚫': 'excluded', '❌': 'missing' }
@@ -388,7 +388,7 @@ export function mvpCandidate (flagValue?: string, env: NodeJS.ProcessEnv = proce
   return { path: resolve(REPO_ROOT, '..', 'orivon-mvp'), from: 'the sibling checkout of this repository' }
 }
 
-/** Where the `@orivon/shim` package is installed, found from this repository; null when it is not. */
+/** Where the `orivon-shim` package is installed, found from this repository; null when it is not. */
 export function shimPackage (): string | null {
   try {
     return dirname(fileURLToPath(import.meta.resolve(`${SHIM_PACKAGE}/package.json`)))

@@ -28,7 +28,7 @@ function handle (record: Record<string, unknown>) {
     challenges: async (call: string) => {
       if (call === 'list') return structuredClone(LIST)
       if (call === 'boards') return { boards: [{ address: ADDRESS, publicKey: ADDRESS, started: true }] }
-      return { address: ADDRESS, challenges: [{ name: '@bitsocial/wordfilter-challenge', exclude: [{ roles: ['moderator'] }] }, { name: '@orivon/id-challenge' }], otherSettings: ['pages'] }
+      return { address: ADDRESS, challenges: [{ name: '@bitsocial/wordfilter-challenge', exclude: [{ roles: ['moderator'] }] }, { name: 'orivon-id-challenge' }], otherSettings: ['pages'] }
     },
     seeding: async () => seeded,
     reach: async () => describeReach({ status: status as never, bandwidth: null, relay: { relay: undefined, source: 'none' }, supported: true, node: 'up' })

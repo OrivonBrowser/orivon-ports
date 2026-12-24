@@ -198,7 +198,7 @@ describe('assess and formatFullRecon', () => {
     const report = await recon(clone)
     const feasibility = await assess(clone, report, { mvp, shim })
     expect(feasibility.shim).toBe(shim)
-    expect(formatFullRecon(report, clone, feasibility)).toContain(`from the Node-module table of the installed \`@orivon/shim\` package at \`${shim}\``)
+    expect(formatFullRecon(report, clone, feasibility)).toContain(`from the Node-module table of the installed \`orivon-shim\` package at \`${shim}\``)
   })
 
   it('says the shim package is missing, and leaves its Node modules without a verdict, when it is not installed', async () => {
@@ -206,7 +206,7 @@ describe('assess and formatFullRecon', () => {
     const feasibility = await assess(clone, report, { mvp, shim: null })
     const text = formatFullRecon(report, clone, feasibility)
     expect(feasibility.shim).toBeNull()
-    expect(text).toContain('table-2a-node-modules.md not found: @orivon/shim is not installed')
+    expect(text).toContain('table-2a-node-modules.md not found: orivon-shim is not installed')
     expect(text).toContain('(not installed)')
     expect(feasibility.verdicts.find((verdict) => verdict.api === 'fs')).toMatchObject({ category: 'unknown' })
   })

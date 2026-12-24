@@ -442,7 +442,7 @@ describe('the board manager', () => {
 
 describe('the challenges', () => {
   const challengeCall = (run: Awaited<ReturnType<typeof setup>>, call: string, key: string | null = KEY) => fetch(`http://127.0.0.1:${String(run.config.ports.gateway)}/orivon/challenges/${call}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(key === null ? {} : { Authorization: `Bearer ${key}` }) }, body: '{}' })
-  const NAMES = ['@bitsocial/base64-challenge', '@bitsocial/wordfilter-challenge', '@orivon/id-challenge']
+  const NAMES = ['@bitsocial/base64-challenge', '@bitsocial/wordfilter-challenge', 'orivon-id-challenge']
 
   /** A registry shaped as pkc-js's, and the names it holds when the RPC server is created. */
   function withChallenges (run: Awaited<ReturnType<typeof setup>>) {

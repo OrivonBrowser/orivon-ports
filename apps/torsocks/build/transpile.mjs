@@ -1,5 +1,5 @@
 // The daemon component as jco's JavaScript and core modules, made the way
-// Orivon's spawn requires (the `@orivon/shim` package's src/shim/wasi-p2/run.ts,
+// Orivon's spawn requires (the `orivon-shim` package's src/shim/wasi-p2/run.ts,
 // transpileCommand): asynchronous instantiation, JSPI, the host's own list of
 // imports that suspend, and no Node compatibility. The lists and the check
 // spawn applies are read from that package, so they can never disagree with the

@@ -44,7 +44,7 @@ sha> --rebuild` takes it for that one command.
 What reaches a port at build time needs a rebuild here; what reaches it at run time needs a
 re-check, not a rebuild.
 
-- **Build time**: the Node shim and its bundler plugin (the `@orivon/shim` package this repository
+- **Build time**: the Node shim and its bundler plugin (the `orivon-shim` package this repository
   pins: after a shim release, move the pin in `package.json`, `npm install`, and rebuild; to try
   an unreleased shim first, `npm install --no-save <path to a checkout of orivon-shim>`), and
   anything under this repository's `src/` that `prepare` injects (the bridge kit, the Orivon hint).
@@ -104,7 +104,7 @@ things are keyed by them:
    `out/<app>/static` into `<app>-static.tar.gz`, computes the CID from the tarball's contents, writes
    the commit, the bundle hash, the content hash (the one `published.json` holds), the CID and the flags
    into the run summary, and attests the tarball.
-   An app that bundles Orivon's shim builds against the `@orivon/shim` the commit's lockfile pins,
+   An app that bundles Orivon's shim builds against the `orivon-shim` the commit's lockfile pins,
    and the summary names it.
    On the host: download the artifact (`gh run download <run> -R OrivonBrowser/orivon-ports`), run
    `gh attestation verify <app>-static.tar.gz -R OrivonBrowser/orivon-ports`, unpack it and check
@@ -149,7 +149,7 @@ build runs), the same on a laptop, a server and the attested runner, so a tool t
 clone's path (Angular's component-style source maps, a bundler's module names) writes the same one
 everywhere. `ORIVON_PORTS_BUILD_DIR` moves that folder, and a tree built there is not comparable with
 one built in the default for any app that writes its paths. Two places stay where the machine put
-them: this checkout and the installed `@orivon/shim` package.
+them: this checkout and the installed `orivon-shim` package.
 
 A build that reads the clock writes it into its output just the same. Angular's service worker builder
 puts `Date.now()` in `ngsw.json`'s `timestamp`, and nothing else in the file derives from it, so an
@@ -168,7 +168,7 @@ that takes the shim from a package carries the directories of the machine that b
 own dependencies) and fails the build for a module from anywhere else. Every
 build wrapper that bundles the shim ends its esbuild `plugins` with it, and `npm run check:shim-paths`
 fails one that does not, so a tree is the same bytes on any machine that builds it against the same
-`@orivon/shim` version: the attested summary names it, and `release` and `verify` take it from the
+`orivon-shim` version: the attested summary names it, and `release` and `verify` take it from the
 checkout's own install. A tree published from a wrapper without it names `_temp/`, `/home/` or another
 build directory in its bundle files: `verify` says MISMATCH and lists them, and `release` records the
 stable bytes as a new build.

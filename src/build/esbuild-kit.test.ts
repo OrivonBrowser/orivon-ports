@@ -11,7 +11,7 @@ const bytes = (text: string): Uint8Array => new TextEncoder().encode(text)
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('loadShimPlugin', () => {
-  it('imports the plugin module of the installed @orivon/shim package', async () => {
+  it('imports the plugin module of the installed orivon-shim package', async () => {
     const plugin = await loadShimPlugin()
     expect(typeof plugin.orivonShimPlugin).toBe('function')
     expect(typeof plugin.shimAssets).toBe('function')
@@ -21,7 +21,7 @@ describe('loadShimPlugin', () => {
 
   it('finds the package from this repository, never from the folder a build runs in', () => {
     const root = shimRoot()
-    expect(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).name).toBe('@orivon/shim')
+    expect(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).name).toBe('orivon-shim')
     expect(existsSync(join(root, 'src', 'shim', 'bundler', 'index.js'))).toBe(true)
     const before = process.cwd()
     process.chdir(mkdtempSync(join(tmpdir(), 'esbuild-kit-cwd-')))
@@ -29,8 +29,8 @@ describe('loadShimPlugin', () => {
   })
 
   it('says what to run when the package is not installed', async () => {
-    await expect(loadShimPlugin('@orivon/shim-not-installed')).rejects.toThrow(/@orivon\/shim-not-installed is not installed: run `npm install`/)
-    expect(() => shimRoot('@orivon/shim-not-installed')).toThrow(/is not installed/)
+    await expect(loadShimPlugin('orivon-shim-not-installed')).rejects.toThrow(/orivon-shim-not-installed is not installed: run `npm install`/)
+    expect(() => shimRoot('orivon-shim-not-installed')).toThrow(/is not installed/)
   })
 })
 
@@ -132,7 +132,7 @@ describe('what a build says', () => {
       ]
     }, (path: string) => path.slice(3))
     expect(error.mock.calls.map((call) => call[0])).toEqual([
-      'The Orivon shim has no module for these Node builtins (@orivon/shim: src/shim/module-map.ts):',
+      'The Orivon shim has no module for these Node builtins (orivon-shim: src/shim/module-map.ts):',
       '  tty, imported by a.js',
       'Could not resolve "left-pad"'
     ])

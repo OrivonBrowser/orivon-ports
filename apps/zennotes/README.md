@@ -23,7 +23,7 @@ and restoring a note; creating, renaming and moving into a folder; pasting an im
 attachment (with its undo); deleting a note or a folder for good, emptying the trash, duplicating a folder or an attachment; databases,
 templates, tasks and search; the folder's own settings; the demo tour; saving a note, reloading the tab, choosing the folder
 again and reading the edit back. These need an Orivon whose Node shim has `crypto.randomInt`, `fs.mkdtemp`, `fs.cp` and
-`fs.copyFile`: they are in `@orivon/shim` from its first release, and a released Orivon has them from the first release after v0.0.9. The port
+`fs.copyFile`: they are in `orivon-shim` from its first release, and a released Orivon has them from the first release after v0.0.9. The port
 bundles the shim at build time, so a build made against an older shim cannot save a note.
 
 A first run starts with Vim keys off and the title bar hidden, and still shows the welcome steps; both are settings the welcome steps and Settings change, and nothing is written once the page holds preferences.
@@ -57,7 +57,7 @@ the preload's calls, and the stand-ins for `electron`, `chokidar` and `fs`).
 
 ## Running it
 
-The bundle is built against Orivon's Node and `electron` shims, the `@orivon/shim` package that
+The bundle is built against Orivon's Node and `electron` shims, the `orivon-shim` package that
 `npm install` puts in this repository, so nothing else is needed:
 
 ```bash
@@ -216,7 +216,7 @@ throws `MODULE_NOT_FOUND`, which is what upstream's own optional-dependency path
 - `FileHandle#readFile` on a handle from `fs.promises.open`, on the app's own files and inside a picked folder (upstream's `vault.ts` reads `.zennotes/vault.json`, and `undo-history-store.ts` reads a note's saved undo history, through one handle, so a stat and a read describe the same file; a handle without it makes `getVaultSettings` answer the defaults). Catalogue row `node-fs-filehandle-reads-the-rest-and-appends`.
 - `crypto.randomInt` (upstream's `note-creation-metadata.ts` calls it on every write to a note), and `fs.promises.mkdtemp`,
   `cp` and `copyFile` on the app's own files and on a path inside a picked folder (`vault.ts` deletes with `mkdtemp`, duplicates a
-  folder with `cp` and an attachment with `copyFile`). They are in the Node shim (`@orivon/shim`); the shim is bundled
+  folder with `cp` and an attachment with `copyFile`). They are in the Node shim (`orivon-shim`); the shim is bundled
   into the port when it is built.
 
 Not yet proven by a catalogue row: `rename`, `rm`, `access`, `chmod`, `lstat`, `FileHandle#sync` and the write-a-temporary-file-then-rename-over-the-target

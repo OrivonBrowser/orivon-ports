@@ -253,7 +253,7 @@ describe('loadCompat', () => {
   it('warns, and judges no Node module, when the shim package is not installed', async () => {
     const compat = await loadCompat(root, null)
     expect(compat.shim).toBeNull()
-    expect(compat.warnings.join('\n')).toContain(`${NODE_TABLE} not found: @orivon/shim is not installed`)
+    expect(compat.warnings.join('\n')).toContain(`${NODE_TABLE} not found: orivon-shim is not installed`)
     expect(compat.nodeModules.size).toBe(0)
     expect(compat.refusals.size).toBe(0)
   })

@@ -253,10 +253,10 @@ changed; what the build resolves to something the Worker has is in [`build/chall
 | `@bitsocial/spam-blocker-challenge` | 0.1.7 | bundled | `spamblocker.bitsocial.net` (`serverUrl`) | sends the publication and the board's signature to that server |
 | `@bitsocial/evm-contract-challenge` | 0.1.7 | bundled | `ethereum.reth.rs` (`rpcUrls`), or the browser's light client | reads a contract through viem, from `rpcUrls`, or, with none and on Ethereum, through the browser's light client when there is one and otherwise from the server its own copy of viem names for the chain (`ethereum.reth.rs` for Ethereum), not through pkc-js's chain providers; it never sends a transaction. Its host line follows the node, for the contract and for an author's name: the light client while it answers, public servers while the person has not answered the browser's question or it is off, the server above on a browser with none; on another chain the contract is read from that chain's server and the name as above (section Where Ethereum is read) |
 | `@bitsocial/ai-moderation-challenge` | 0.5.1 | bundled | `api.openai.com`, `api.typesafe.ai` (`apiUrl`, `triageApiUrl`, `jevApiUrl`, `promptUrl`) | sends each publication to the API it is set to; its cache and audit log are files, set `cachePath` and `auditLogPath` under the app's files |
-| `@orivon/id-challenge` | 0.1.0 | ours, bundled | the browser's light client while the node reads Ethereum through it, otherwise the Ethereum nodes the Worker's name resolvers ask (6 hosts, none an option) | the poster's author name must be one label under `v1.orivonid.eth` whose `bitsocial` record holds the key that signed; refused with a one-sentence message that links `id.orivon.eth`. Off until a board owner chooses it (section The Orivon ID challenge) |
+| `orivon-id-challenge` | 0.1.0 | ours, bundled | the browser's light client while the node reads Ethereum through it, otherwise the Ethereum nodes the Worker's name resolvers ask (6 hosts, none an option) | the poster's author name must be one label under `v1.orivonid.eth` whose `bitsocial` record holds the key that signed; refused with a one-sentence message that links `id.orivon.eth`. Off until a board owner chooses it (section The Orivon ID challenge) |
 | `@bitsocial/mintpass-challenge` | 1.5.0 | left out | | needs a native module (sqlite3, through `@keyv/sqlite`); the list says "needs a native module; not available in this build" |
 
-**The Orivon ID challenge.** `@orivon/id-challenge` ([`node/orivon-id-challenge/`](node/orivon-id-challenge/)) is the one challenge here that is not a Bitsocial package. It is
+**The Orivon ID challenge.** `orivon-id-challenge` ([`node/orivon-id-challenge/`](node/orivon-id-challenge/)) is the one challenge here that is not a Bitsocial package. It is
 registered from the `OWN` list of [`challenges.js`](node/worker/challenges.js), beside the bundled list, and `list` answers it as `source: 'bundled'` with its
 version and licence. A board owner who wants one person, one voice chooses it; a board that does not name it never runs it.
 
@@ -744,7 +744,7 @@ console, while its `console.warn` and `console.error` arrive in the shell's outp
 - **The gateway serves files only**, marked `nosniff` and sandboxed, with a content type from the name or the first
   bytes, and `Range`; `?format=ipns-record` is the node's signed record, passed through.
 - **The Worker is one file bundled for the shim.** Its dependencies (pkc-js and `@bitsocial/bso-resolver` at the desktop
-  clients' versions, the facade's own) install from `node/package-lock.json`; the build takes the shim from the `@orivon/shim`
+  clients' versions, the facade's own) install from `node/package-lock.json`; the build takes the shim from the `orivon-shim`
   package this repository installs, and the same sources build against v0.1.0 and against main.
 - **Each gap in Orivon's shim has one module, deleted on its own once Orivon closes it.**
 

@@ -204,7 +204,7 @@ describe('what the challenge says of itself', () => {
   })
 
   it('is named by the package name a board\'s settings use, in a scope that is ours', () => {
-    expect(NAME).toBe('@orivon/id-challenge')
+    expect(NAME).toBe('orivon-id-challenge')
     expect(PARENT).toBe('v1.orivonid.eth')
   })
 })

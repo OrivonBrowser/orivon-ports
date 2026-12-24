@@ -12,7 +12,7 @@ and the order of work. `CLAUDE.md` and `README.md` of this repository still appl
 
 A session started in `orivon-mvp` reaches this file through that repository's `orivon-porting`
 pointer skill. Paths written `../orivon-mvp/...` are in that sibling checkout, and `../orivon-shim/...`
-in the checkout of the Node shim, which this repository installs as the package `@orivon/shim`.
+in the checkout of the Node shim, which this repository installs as the package `orivon-shim`.
 
 ## Which job is this?
 
@@ -64,7 +64,7 @@ Before calling it a new Orivon bug, check open mvp pull requests and how old the
 the fix may exist on a branch, or their `out/` may predate it.
 
 An Orivon fault is fixed in orivon-mvp, and a fault of the Node shim (a builtin it lacks, a wrong answer) in
-orivon-shim, which this repository installs as `@orivon/shim`: to prove a fix there before it is released,
+orivon-shim, which this repository installs as `orivon-shim`: to prove a fix there before it is released,
 `npm install --no-save <path to the orivon-shim checkout>` here. From a session started in orivon-ports, hand the owner a
 self-contained prompt for an mvp session (`CLAUDE.md` Rule 9): the behaviour in one generic
 sentence, the evidence, and the test it needs ([mvp-tests.md](mvp-tests.md)). From a session started
@@ -74,7 +74,7 @@ either case never weaken a security property from a porting session without aski
 ## Where a missing power goes
 
 - **The per-app bridge**: the name is this app's own invention. Almost everything lands here.
-- **The `electron` module of `@orivon/shim`** (`../orivon-shim/src/shim-electron/`): the app calls the real `electron` module, and covering it
+- **The `electron` module of `orivon-shim`** (`../orivon-shim/src/shim-electron/`): the app calls the real `electron` module, and covering it
   there gives every future port the same call free.
 - **A new capability**: only when no existing `orivon.*` power can honour it. That is a change to
   `../orivon-mvp/src/contracts/`, the most expensive kind Orivon has.

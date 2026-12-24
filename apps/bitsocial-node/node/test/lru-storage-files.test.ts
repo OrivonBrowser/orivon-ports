@@ -1,7 +1,7 @@
 // pkc-js keeps its caches (the name-resolution cache, the evm-contract challenge's wallet cache) in SQLite, one connection per
 // cache name. These tests run pkc-js's own cache code, cut out of the chunk the Worker is built from, over Orivon's shim SQLite
 // (the one the Worker uses) on an in-memory file layer: with every cache on one file the shim fails as the Worker did, and with
-// the build's patch, a file for each cache name, it does not. They need the `@orivon/shim` package the build takes the shim from
+// the build's patch, a file for each cache name, it does not. They need the `orivon-shim` package the build takes the shim from
 // (its SQLite adapter and its in-memory file layer) and are skipped when the install has neither.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'

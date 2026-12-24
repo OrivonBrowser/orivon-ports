@@ -1,5 +1,5 @@
 // Workaround, deletable when the shim gives an app a public way to register a builtin for run-time `require`: the shim's
-// registry (src/shim/polyfills/cjs-builtins.ts) is imported from its source file in the `@orivon/shim` package the
+// registry (src/shim/polyfills/cjs-builtins.ts) is imported from its source file in the `orivon-shim` package the
 // build takes the shim from. The file is at that path in v0.1.0 and in main.
 
 import { existsSync } from 'node:fs'

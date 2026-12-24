@@ -78,7 +78,7 @@ changed or committed here, and whoever distributes the bundle owes their licence
 | `@bitsocial/voucher-challenge` | 0.1.4 | `https://github.com/bitsocialnet/voucher-challenge` | GPL-3.0-or-later |
 | `@bitsocial/wordfilter-challenge` | 0.3.1 | `https://github.com/bitsocialnet/wordfilter-challenge` | GPL-3.0-or-later |
 
-One challenge is ours: `@orivon/id-challenge` ([`node/orivon-id-challenge/`](node/orivon-id-challenge/), AGPL-3.0-only, as the rest of this repository; its
+One challenge is ours: `orivon-id-challenge` ([`node/orivon-id-challenge/`](node/orivon-id-challenge/), AGPL-3.0-only, as the rest of this repository; its
 `LICENSE` is the notice). It has no dependency and wraps no upstream code; it calls only the `authorIdentityMatcher` pkc-js hands every challenge. The
 Worker's name resolvers are [`worker/pkc-options.js`](node/worker/pkc-options.js)'s own, so the challenge adds no network client.
 

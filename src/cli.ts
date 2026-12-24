@@ -68,7 +68,7 @@ Options
   --global <name>    recon only: emit just this exposeInMainWorld name, not every one
   --mvp <path>       recon only: the orivon-mvp checkout whose Electron and native-package tables
                      give the verdicts (default: $ORIVON_MVP_ROOT, else ../orivon-mvp); the
-                     Node-module table comes from the installed @orivon/shim package
+                     Node-module table comes from the installed orivon-shim package
   --commit <sha>     verify only: the orivon-ports commit to rebuild at (default: the published
                      manifest's source.portsCommit)
   --from <url>       verify only: read the published tree from this https address instead of the

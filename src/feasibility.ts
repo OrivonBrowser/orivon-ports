@@ -62,7 +62,7 @@ export interface Verdict {
 
 export interface Feasibility {
   readonly mvp: { readonly found: boolean; readonly path: string; readonly from: string }
-  /** The installed `@orivon/shim` package the Node-module table and the refusal lists were read from; null when there is none, or no tables were read. */
+  /** The installed `orivon-shim` package the Node-module table and the refusal lists were read from; null when there is none, or no tables were read. */
   readonly shim: string | null
   readonly warnings: readonly string[]
   readonly scan: { readonly files: number; readonly testFilesSkipped: number; readonly computedSpawns: number }
@@ -374,7 +374,7 @@ export function formatFeasibility (feasibility: Feasibility): string {
       'Point `ORIVON_MVP_ROOT` at a checkout of orivon-mvp, or pass `--mvp <path>`, and run recon again: the verdicts are read from its',
       'Electron and native-package tables at run time, never kept in this repository.', '')
   } else {
-    out.push(`Verdicts are read from orivon-mvp's Electron and native-package tables at \`${mvp.path}\` (${mvp.from}) and from the Node-module table of the installed \`@orivon/shim\` package${shim === null ? ' (not installed)' : ` at \`${shim}\``}; each line names the table and row it came from.`, '')
+    out.push(`Verdicts are read from orivon-mvp's Electron and native-package tables at \`${mvp.path}\` (${mvp.from}) and from the Node-module table of the installed \`orivon-shim\` package${shim === null ? ' (not installed)' : ` at \`${shim}\``}; each line names the table and row it came from.`, '')
     for (const warning of feasibility.warnings) out.push(`**Warning:** ${warning}`, '')
   }
   const more = (droppedCount > 0 ? ` ${String(droppedCount)} more sit only in main or preload, which the port drops.` : '') +

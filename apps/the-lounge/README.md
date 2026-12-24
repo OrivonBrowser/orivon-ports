@@ -37,7 +37,7 @@ a launcher page.
 
 ## Running it
 
-The server is bundled against Orivon's Node shim, the `@orivon/shim` package that `npm install`
+The server is bundled against Orivon's Node shim, the `orivon-shim` package that `npm install`
 puts in this repository, so nothing else is needed:
 
 ```bash
@@ -200,5 +200,5 @@ relying on the server noticing a new file.
 - `net.listen` on `127.0.0.1:9000` under `tcp.listen.local`.
 - `<webview>` under `web.embed`'s local pattern, `loadURL`, and the `orivon-popup` and
   `orivon-download` events.
-- At build time, the esbuild plugin of the `@orivon/shim` package (this repository's devDependency),
+- At build time, the esbuild plugin of the `orivon-shim` package (this repository's devDependency),
   exporting `orivonShimPlugin()` and `virtualRoot`.

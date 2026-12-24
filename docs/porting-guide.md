@@ -83,7 +83,7 @@ main, `contextBridge` makes it preload), then a narrow name (`src/main/`, `src/p
 `electron/`, a `*Preloader` directory, `preload.*`, `electron-main.*`); then the root that holds it.
 A package is dropped only when every import of it the scan saw is in main or preload code. The
 section reads the Electron and native-package tables from `../orivon-mvp` (or `ORIVON_MVP_ROOT`, or `--mvp <path>`, which must
-exist) and the Node-module table from the installed `@orivon/shim` package, and `--json` prints it
+exist) and the Node-module table from the installed `orivon-shim` package, and `--json` prints it
 for a program, each verdict carrying `runs` and `declared`.
 
 ## Step 1 — read the recon
@@ -358,7 +358,7 @@ preload to bridge. Its server runs unmodified in a Worker of the Orivon app, and
 what that server serves:
 
 - **Take the plumbing from the kit.** [`src/build/esbuild-kit.mjs`](../src/build/esbuild-kit.mjs)
-  loads the plugin of the `@orivon/shim` package (`loadShimPlugin`), gates a bundle on the inputs its metafile holds
+  loads the plugin of the `orivon-shim` package (`loadShimPlugin`), gates a bundle on the inputs its metafile holds
   (`checkMetafile`), stamps an install tree (`readFiles`, `stampOf`) and prints a failed build, the
   shim's missing builtins included (`printBuildFailure`). A bundle that takes the shim
   ends its `plugins` with `stableBundlePaths()`: esbuild names every module by its path in a
@@ -371,7 +371,7 @@ what that server serves:
 - **Bundle the server's sources with esbuild, not its compiled output.** A compiler turns
   `` import(`./dir/${name}`) `` into `require(name)`, which no bundler follows; esbuild on the
   TypeScript resolves the whole directory. Use `platform: 'node'`, since a `browser` build swaps
-  in transports that throw or change, and add the plugin of `@orivon/shim` (`orivonShimPlugin()`, through
+  in transports that throw or change, and add the plugin of `orivon-shim` (`orivonShimPlugin()`, through
   `loadShimPlugin`) so every Node builtin resolves to the shim. A builtin the shim lacks fails the
   build naming the importer: that list is what the shim still has to build, so do not stub one here.
   The plugin and the shim's own files come from the package in `node_modules`; to build against a shim

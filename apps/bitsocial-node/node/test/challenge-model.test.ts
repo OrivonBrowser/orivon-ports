@@ -185,7 +185,7 @@ describe('what a challenge says it asks, and the host it reaches', () => {
     expect(shortName('@bitsocial/wordfilter-challenge')).toBe('wordfilter')
     expect(shortName('text-math')).toBe('text-math')
     expect(shortName('@bitsocial/captcha-canvas-challenge')).toBe('captcha-canvas')
-    expect(shortName('@orivon/id-challenge')).toBe('Orivon ID')
+    expect(shortName('orivon-id-challenge')).toBe('Orivon ID')
   })
 
   it('says what a poster is asked in the node\'s words, and falls back to the challenge\'s own description', () => {
