@@ -756,7 +756,7 @@ console, while its `console.warn` and `console.error` arrive in the shell's outp
   | `crypto.randomFillSync(Uint8Array)` throws | [`build/gap-uuid.mjs`](build/gap-uuid.mjs) | uuid's pool is filled with `getRandomValues` |
   | `dns.setDefaultResultOrder` is refused | [`build/gap-dns.mjs`](build/gap-dns.mjs) | pkc-js's call is wrapped in a `try` |
   | `fs.utimes` is missing, so proper-lock-file's start lock fails | [`build/gap-lock.mjs`](build/gap-lock.mjs), [`node/worker/workarounds/process-lock.js`](node/worker/workarounds/process-lock.js) | the library's region of pkc-js's chunk is replaced by a lock held in the process (one Worker holds the data directory); the lock directory is still made and removed, since pkc-js checks it before it unlocks |
-  | The shim's SQLite has no locking and each connection remembers a file's size, so two connections to one file corrupt it, and pkc-js's `LRUStorage` opens one per cache name on `<data>/lru-storage` (the name-resolution cache and the evm-contract challenge's wallet cache): once the wallet cache wrote, name resolution failed with `database disk image is malformed` | [`build/gap-lru-storage.mjs`](build/gap-lru-storage.mjs) | each cache name has a file of its own, `<data>/lru-storage-<cache name>`, one connection to each. An `lru-storage` file from an earlier run is left where it is and never opened: a cache, which starts empty again (the wallet cache also holds the last signed time of each author wallet, so one old wallet signature is accepted once more). The other places pkc-js opens a file twice are listed in the bullet after the table |
+  | pkc-js's `LRUStorage` opens one connection per cache name on `<data>/lru-storage` (the name-resolution cache and the evm-contract challenge's wallet cache), which the SQLite of a shim before 0.7.0 corrupted; the shim this repository pins holds both, and the patch goes with a release proven without it | [`build/gap-lru-storage.mjs`](build/gap-lru-storage.mjs) | each cache name has a file of its own, `<data>/lru-storage-<cache name>`, one connection to each. An `lru-storage` file from an earlier run is left where it is and never opened: a cache, which starts empty again (the wallet cache also holds the last signed time of each author wallet, so one old wallet signature is accepted once more). The other places pkc-js opens a file twice are listed in the bullet after the table |
   | `util.formatWithOptions` is missing, so pkc-js's bundled `debug` throws at its first log line | [`build/gap-debug-log.mjs`](build/gap-debug-log.mjs) | the write of that `debug` copy (the one in pkc-js's `util-*` chunk) calls `globalThis.__bitsocialPkcLog` when the Worker sets it, and `process.stderr.write` otherwise |
   | `Buffer` does not know the 'base64url' encoding (the shim's is the `buffer` package, v6), so the spam-blocker challenge's `Buffer.from(bytes).toString('base64url')` threw and pkc-js reported "invalid getChallenge response from community challenge" for every post the challenge was asked about | [`node/worker/workarounds/base64url.js`](node/worker/workarounds/base64url.js) | `toString`, `from` and `isEncoding` of the Worker's `Buffer` answer 'base64url' as Node's do, and a Buffer that already knows it is left alone |
   | `stream.Readable.toWeb` is missing, so a request with a body to the gateway socket answered 500 | [`node/kubo/listen.js`](node/kubo/listen.js) | the request's body is made into a web stream from its own events, which works in Node as well, so there is nothing to delete |
@@ -768,10 +768,11 @@ console, while its `console.warn` and `console.error` arrive in the shell's outp
   [`build/text-patch.mjs`](build/text-patch.mjs) makes every text patch throw when the text it expects is gone (the
   LRU storage one also when it appears twice), and the build stops when a patch matched no file, so moving the pkc-js pin
   cannot ship half a fix; `node/test/build-workarounds.test.ts` runs each against the installed files.
-- **The shim's SQLite holds one connection to a file at a time, and the Worker keeps to it where it can.** The shim has no
-  locking and each connection remembers a file's size from its first ask (`src/shim/sqlite/README.md` in Orivon), so a
-  second connection that writes makes the first fail with `database disk image is malformed`. Every file the Worker opens
-  is pkc-js's (nothing of ours opens one, and the board manager's client has no data path, so its stores are in memory):
+- **Which files the Worker opens, and by how many connections.** The shim this repository pins lets the connections to a
+  database share it, with SQLite's own locks (`src/shim/sqlite/README.md` in orivon-shim); one before 0.7.0 held one
+  connection to a file, and a second that wrote made the first fail with `database disk image is malformed`. Every file
+  the Worker opens is pkc-js's (nothing of ours opens one, and the board manager's client has no data path, so its stores
+  are in memory):
 
   | File | Opened by (pkc-js 0.0.132, `dist/bundled/chunks`) | Connections |
   |---|---|---|
@@ -780,8 +781,8 @@ console, while its `console.warn` and `console.error` arrive in the shell's outp
   | `<data>/communities/<address>` | `DbHandler`, `local-community-*.js:1392`, one per community; pkc-js closes it first (`destoryConnection`, `:1706`, `:3805`, `:6787`) before it migrates, renames or deletes the file | one, and a read-only second while `pkc.communities` lists the community (`readLocalCommunityIdentity`, `rpc-local-community-*.js:117847`) or an export copies it (`:118011`): neither writes, so nothing is corrupted, but one that meets a transaction the first has open can fail, and the community is missing from that one list |
   | `<data>/rpc-server/rpc-state.db` | the RPC server, `rpc/src/index.js:267` | one |
 
-  The `setSettings` overlap is not patched: it needs Orivon's shim to hold the second connection, a change to Orivon
-  and not to this app; nothing of ours, and no spec, saves pkc-js's options through the RPC. Undici's cache store has a `DatabaseSync` in three
+  The `setSettings` overlap is two connections to one file, which the pinned shim holds; no spec saves pkc-js's options
+  through the RPC, and nothing of ours does. Undici's cache store has a `DatabaseSync` in three
   chunks and is never constructed. The node component's `blocks.db` and `keys.db` are its own, under its lease, and do not
   go through the shim.
 - **The component's flags are pinned with its hashes, and it is fetched by CID.** The component is Orivon's IPFS node
