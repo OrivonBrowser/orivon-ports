@@ -41,9 +41,9 @@
     "check:shim-paths": "node scripts/check-shim-paths.ts"
   },
   "devDependencies": {
-    "orivon-shim": "0.1.3",
     "@types/node": "^24.0.0",
     "esbuild": "0.25.12",
+    "orivon-shim": "0.10.0",
     "typescript": "^5.9.3",
     "vitest": "^4.1.11"
   }
