@@ -192,6 +192,11 @@ All notable changes to this repository are recorded here. The format follows
 
 ### Changed
 
+- `orivon-shim` is pinned at 0.10.0, its first version under that name. An app that uses `child_process` ships three
+  gzipped programs of the shim in `orivon-programs/`, about 1 MB, which a page loads only when a program asks for a
+  shell. `prepare` lets them through, since the shim unpacks them itself, and still refuses any other compressed file.
+- `apps/bitsocial-node/`: Orivon's own challenge is named `orivon-id-challenge`. A board whose settings hold
+  `@orivon/id-challenge` is still answered.
 - Orivon's Node shim comes from the npm package `orivon-shim`, a devDependency of this repository, and no longer
   from an orivon-mvp checkout found through `ORIVON_MVP_ROOT`. The apps that bundle Node code (Actual Budget,
   Bitsocial Node, DecentraWiki, Share, The Lounge, TorSocks, WebTorrent, WikiFolder and ZenNotes) load its esbuild
