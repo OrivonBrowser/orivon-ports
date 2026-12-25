@@ -108,7 +108,7 @@ which check them and run their tests, install them first (`npm run relay:install
 `npm run bitsocial-node:install`) when the checkout has none.
 
 Orivon's Node shim, which lets Node code run inside an Orivon page, is the npm package
-[`@orivon/shim`](https://github.com/OrivonBrowser/orivon-shim), a devDependency of this repository.
+[`orivon-shim`](https://github.com/OrivonBrowser/orivon-shim), a devDependency of this repository.
 The apps that bundle Node code load its esbuild plugin from `node_modules`, and `recon` reads its
 table of Node modules from there, so building them needs no Orivon checkout. To build against a
 shim that is not released, run `npm install` in a checkout of orivon-shim, then
@@ -141,7 +141,7 @@ docs/         the porting guide, the recipe format, and the port candidates
    expose named members, or a single generic forwarder? It also lists what the app's source uses
    that Orivon lacks, excludes or limits, read from Orivon's compatibility tables: the Electron and
    native-package tables from an orivon-mvp checkout (`../orivon-mvp`, `ORIVON_MVP_ROOT` or
-   `--mvp <path>`), the Node-module table from the installed `@orivon/shim`.
+   `--mvp <path>`), the Node-module table from the installed `orivon-shim`.
 2. **`orivon-port new <id>`** — scaffolds the recipe, the manifest, a bridge skeleton and its
    test.
 3. Fill in the recipe, write the bridge, run it.

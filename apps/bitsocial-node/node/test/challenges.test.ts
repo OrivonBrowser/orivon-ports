@@ -127,7 +127,8 @@ describe('registerChallenges', () => {
     expect(names).toEqual(ALL.map((one) => one.name))
     for (const one of ALL) expect(registry[one.name], one.name).toBe(one.factory)
     expect(registry['question']).toBe(builtin)
-    expect(Object.keys(registry)).toHaveLength(ALL.length + 1)
+    // Beside them, the former name of the Orivon ID challenge alone, for a board whose settings hold it.
+    expect(Object.keys(registry).sort()).toEqual(['question', '@orivon/id-challenge', ...ALL.map((one) => one.name)].sort())
   })
 
   it('is the same again when it runs twice', () => {
@@ -223,12 +224,12 @@ describe('what a page says of each bundled challenge', () => {
 })
 
 describe('the challenge that is ours', () => {
-  const own = () => OWN.find((one) => one.name === '@orivon/id-challenge')!
+  const own = () => OWN.find((one) => one.name === 'orivon-id-challenge')!
   const ours = (): { version: string, license: string } => JSON.parse(readFileSync(join(NODE_DIR, 'orivon-id-challenge', 'package.json'), 'utf8'))
 
   it('is the one Orivon ID challenge, listed beside the packages and never among them', () => {
-    expect(OWN.map((one) => one.name)).toEqual(['@orivon/id-challenge'])
-    expect(BUNDLED.map((one) => one.name)).not.toContain('@orivon/id-challenge')
+    expect(OWN.map((one) => one.name)).toEqual(['orivon-id-challenge'])
+    expect(BUNDLED.map((one) => one.name)).not.toContain('orivon-id-challenge')
     expect(ALL.map((one) => one.name)).toEqual([...BUNDLED, ...OWN].map((one) => one.name))
     expect(typeof own().factory).toBe('function')
   })
@@ -260,10 +261,17 @@ describe('the challenge that is ours', () => {
   it('is described to a page like the packages: bundled, with its schema and the hosts', () => {
     const registry: Record<string, unknown> = {}
     registerChallenges(registry)
-    const listed = describeChallenges(registry).challenges.find((one) => one.name === '@orivon/id-challenge')!
+    const listed = describeChallenges(registry).challenges.find((one) => one.name === 'orivon-id-challenge')!
     expect(listed).toMatchObject({ source: 'bundled', version: own().version, licence: 'AGPL-3.0-only', type: 'text/plain', hosts: own().hosts, hostOptions: [] })
     expect(listed.optionInputs.map((input: { option: string }) => input.option)).toEqual(['error'])
     expect(JSON.parse(JSON.stringify(listed))).toEqual(listed)
+  })
+
+  it('answers a board whose settings hold its former name, and is offered under its own alone', () => {
+    const registry: Record<string, unknown> = {}
+    expect(registerChallenges(registry)).not.toContain('@orivon/id-challenge')
+    expect(registry['@orivon/id-challenge']).toBe(own().factory)
+    expect(describeChallenges(registry).challenges.filter((one) => one.name.includes('id-challenge')).map((one) => one.name)).toEqual(['orivon-id-challenge'])
   })
 
   it('says its hosts are the node\'s name providers, which the page replaces with the browser\'s light client while the node reads through it, and no package says so', () => {
@@ -271,7 +279,7 @@ describe('the challenge that is ours', () => {
     registerChallenges(registry)
     const described = describeChallenges(registry).challenges
     expect(own().viaNames).toBe(true)
-    expect(described.filter((one) => 'viaNames' in one).map((one) => one.name)).toEqual(['@orivon/id-challenge'])
+    expect(described.filter((one) => 'viaNames' in one).map((one) => one.name)).toEqual(['orivon-id-challenge'])
     expect(BUNDLED.filter((one) => one.viaNames === true)).toEqual([])
   })
 })

@@ -7,7 +7,7 @@ import { ELECTRON_TABLE, loadCompat, mvpCandidate, NATIVE_TABLE, NODE_TABLE, shi
 import type { Compat } from './compat-tables.ts'
 
 // What the parsers must still find in the real tables: 2b and 5 in an Orivon checkout, 2a and the
-// generated refusal lists in the `@orivon/shim` package. If one changes shape and the parsers read
+// generated refusal lists in the `orivon-shim` package. If one changes shape and the parsers read
 // less than this, recon's verdicts would quietly thin out; this fails first, in whichever
 // repository changed.
 export function driftProblems (compat: Compat): string[] {

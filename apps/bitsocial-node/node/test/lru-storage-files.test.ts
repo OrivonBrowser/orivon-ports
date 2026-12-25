@@ -1,7 +1,7 @@
 // pkc-js keeps its caches (the name-resolution cache, the evm-contract challenge's wallet cache) in SQLite, one connection per
 // cache name. These tests run pkc-js's own cache code, cut out of the chunk the Worker is built from, over Orivon's shim SQLite
-// (the one the Worker uses) on an in-memory file layer: with every cache on one file the shim fails as the Worker did, and with
-// the build's patch, a file for each cache name, it does not. They need the `@orivon/shim` package the build takes the shim from
+// (the one the Worker uses) on an in-memory file layer, with every cache on one file as pkc-js has them, and with the build's
+// patch, a file for each cache name. They need the `orivon-shim` package the build takes the shim from
 // (its SQLite adapter and its in-memory file layer) and are skipped when the install has neither.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -127,12 +127,18 @@ describe.skipIf(!available)('two caches over the shim\'s SQLite', () => {
     }
   }
 
-  it('control: with both caches on one file the shim fails as the Worker did', async () => {
-    // When this stops failing the shim holds a second connection to a file: delete build/gap-lru-storage.mjs and this file.
+  it('control: with both caches on one file, as pkc-js writes them, the shim holds both and the file reopens whole', async () => {
+    // So the patch works around nothing in this shim. Taking it out moves both caches to another file, which a release of the app does once it is proven in Orivon.
     const unpatched = await useBoth(cacheClassOf(chunk, Database))
-    expect(unpatched.files).toContain('data/lru-storage')
-    expect(unpatched.failures.length).toBeGreaterThan(0)
-    expect(unpatched.failures.some((line) => /database disk image is malformed/.test(line))).toBe(true)
+    expect(unpatched.failures).toEqual([])
+    expect(unpatched.files.filter((file) => /lru-storage(?!.*-(?:wal|shm|journal))/.test(file))).toEqual(['data/lru-storage'])
+    expect(unpatched.reopened).toMatchObject({
+      'name-0': { index: 0, publicKey: 'k'.repeat(52) },
+      'name-39': { index: 39, publicKey: 'k'.repeat(52) },
+      eth0xabc: 1700000000,
+      eth0xdef: 1700000001,
+      'integrity lru-storage': [{ integrity_check: 'ok' }]
+    })
   })
 
   it('with a file for each cache name both write and read, and reopen whole', async () => {

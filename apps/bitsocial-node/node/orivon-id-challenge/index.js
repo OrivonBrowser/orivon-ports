@@ -5,7 +5,9 @@
 // name. Only whoever may write the name's records can have set that record, so a match shows that the poster holds the ID and that the ID
 // stands for this key.
 
-export const NAME = '@orivon/id-challenge'
+export const NAME = 'orivon-id-challenge'
+/** The name a board's settings may still hold. */
+export const FORMER_NAME = '@orivon/id-challenge'
 /** The registry every Orivon ID lives under. */
 export const PARENT = 'v1.orivonid.eth'
 /** Where a person gets an ID. */

@@ -1,5 +1,5 @@
 // What an app's esbuild config repeats from every other app that bundles
-// code for the Orivon shim: loading the plugin of the `@orivon/shim` package,
+// code for the Orivon shim: loading the plugin of the `orivon-shim` package,
 // stamping an install tree, gating a bundle on the inputs it holds, and saying what went wrong.
 // Which modules a port refuses, which inputs it requires and why, and how it
 // rewrites upstream's text stay in the app.
@@ -17,10 +17,10 @@ import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
-const SHIM_PACKAGE = '@orivon/shim'
+const SHIM_PACKAGE = 'orivon-shim'
 
 /**
- * The directory the installed `@orivon/shim` package sits in. It is looked up from this file, never from the
+ * The directory the installed `orivon-shim` package sits in. It is looked up from this file, never from the
  * app's clone, so every build takes the shim this repository installed, whatever its working directory. A
  * checkout of orivon-shim installed into the dependency (`npm install <path>`) is found the same way.
  */
@@ -33,7 +33,7 @@ export function shimRoot (specifier = SHIM_PACKAGE) {
 }
 
 /**
- * The shim bundler plugin module of `@orivon/shim`. Throws when the package is not installed, and when its
+ * The shim bundler plugin module of `orivon-shim`. Throws when the package is not installed, and when its
  * main export no longer provides `orivonShimPlugin`.
  */
 export async function loadShimPlugin (specifier = SHIM_PACKAGE) {
@@ -198,7 +198,7 @@ export function printBuildFailure (error, relativeTo = (path) => path) {
   const texts = (error.errors ?? []).map((entry) => entry.text)
   const builtins = unmappedBuiltins(texts)
   if (builtins.size > 0) {
-    console.error('The Orivon shim has no module for these Node builtins (@orivon/shim: src/shim/module-map.ts):')
+    console.error('The Orivon shim has no module for these Node builtins (orivon-shim: src/shim/module-map.ts):')
     for (const [specifier, importers] of builtins) {
       console.error(`  ${specifier}, imported by ${[...new Set(importers.map(relativeTo))].join(', ')}`)
     }

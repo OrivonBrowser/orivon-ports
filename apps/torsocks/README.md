@@ -39,7 +39,7 @@ The sections below are for people working on the app.
 ## Running it
 
 It needs Rust 1.92 or newer from [rustup](https://rustup.rs). The page is bundled with Orivon's Node
-shim and the daemon is transpiled for its WASI 0.2 host, both from the `@orivon/shim` package that
+shim and the daemon is transpiled for its WASI 0.2 host, both from the `orivon-shim` package that
 `npm install` puts in this repository:
 
 ```bash

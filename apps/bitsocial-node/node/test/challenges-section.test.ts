@@ -201,7 +201,7 @@ describe('adding a challenge', () => {
 })
 
 describe('the "Require an Orivon ID" preset', () => {
-  const ID = '@orivon/id-challenge'
+  const ID = 'orivon-id-challenge'
   const picker = (page: ReturnType<typeof mount>) => page.card().querySelector('[data-nd-input="add"]') as FakeElement
   const groups = (page: ReturnType<typeof mount>) => picker(page).querySelectorAll('optgroup')
 

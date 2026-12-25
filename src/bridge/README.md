@@ -53,7 +53,7 @@ party. Both hold here. `orivon-port recon --emit` writes names into `unclassifie
 non-empty `unclassified` refuses the port until a person has moved each one into a bucket.
 
 **A behaviour enters `catalog.ts` because a real port needs it.** The same rule the Node shim
-(`@orivon/shim`) applies to Node surfaces. Seven exist because FreeTube's 34 members needed exactly
+(`orivon-shim`) applies to Node surfaces. Seven exist because FreeTube's 34 members needed exactly
 those seven; the eighth arrives with the app that calls for it, not before.
 
 **The composed script is one classic, synchronous script, and the app's file is spliced rather

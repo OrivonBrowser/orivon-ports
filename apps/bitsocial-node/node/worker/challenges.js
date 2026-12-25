@@ -13,7 +13,7 @@ import r9k from '@bitsocial/r9k-challenge'
 import spamBlocker from '@bitsocial/spam-blocker-challenge'
 import voucher from '@bitsocial/voucher-challenge'
 import wordfilter from '@bitsocial/wordfilter-challenge'
-import orivonId, { NAME as ORIVON_ID } from '../orivon-id-challenge/index.js'
+import orivonId, { FORMER_NAME as ORIVON_ID_FORMER, NAME as ORIVON_ID } from '../orivon-id-challenge/index.js'
 import { ETH_RPC_URLS } from './eth-providers.js'
 
 const GPL = 'GPL-3.0-or-later'
@@ -83,10 +83,12 @@ export const EXCLUDED = Object.freeze([
  * @param {Record<string, unknown>} registry `PKC.challenges`
  * @param {readonly Bundled[]} [bundled] the packages and ours (`ALL`)
  * @param {{ ethereumUrl?: string }} [reading] `ethereumUrl`: the node's own endpoint for Ethereum, which the evm-contract challenge reads from when its owner named no server
- * @returns {string[]} the names registered
+ * @returns {string[]} the names registered. A board whose settings hold the former name of the Orivon ID challenge finds it too: that name is
+ *   registered beside the others, and neither returned nor described
  */
 export function registerChallenges (registry, bundled = ALL, { ethereumUrl } = {}) {
   for (const one of bundled) registry[one.name] = ethereumUrl !== undefined && one.name === EVM_CONTRACT ? readingFrom(one.factory, ethereumUrl) : one.factory
+  if (bundled.some((one) => one.name === ORIVON_ID)) registry[ORIVON_ID_FORMER] = orivonId
   return bundled.map((one) => one.name)
 }
 
@@ -159,7 +161,7 @@ function ask (factory) {
  */
 export function describeChallenges (registry, { bundled = ALL, excluded = EXCLUDED, filesDir } = {}) {
   const ours = new Map(bundled.map((one) => [one.name, one]))
-  const builtins = Object.keys(registry).filter((name) => !ours.has(name)).map((name) => {
+  const builtins = Object.keys(registry).filter((name) => !ours.has(name) && name !== ORIVON_ID_FORMER).map((name) => {
     const { made, error } = ask(registry[name])
     return { name, source: /** @type {const} */ ('pkc-js'), version: null, licence: null, ...(made === undefined ? { description: '', type: '', optionInputs: [], error } : publicFields(made)) }
   })

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { brotliCompressSync, gzipSync } from 'node:zlib'
+import { shimPackage } from './compat-tables.ts'
 import { assertHostAgnostic, findEncodedFiles } from './portable.ts'
 
 describe('findEncodedFiles', () => {
@@ -32,6 +33,20 @@ describe('findEncodedFiles', () => {
     await writeFile(join(root, 'data.bin'), Buffer.from([0x28, 0xb5, 0x2f, 0xfd, 0x00]))
     const found = await findEncodedFiles(root)
     expect(found.map((file) => file.encoding).sort()).toEqual(['gzip', 'zstd'])
+  })
+
+  it('passes the programs the Node shim unpacks itself, by their bytes and never by their folder', async () => {
+    const programs = join(shimPackage() ?? 'the shim is not installed', 'src', 'shim', 'wasix', 'programs')
+    const packed = (await readdir(programs)).filter((name) => name.endsWith('.gz'))
+    expect(packed.length).toBeGreaterThan(0)
+    const folder = join(root, 'orivon-programs')
+    await mkdir(folder)
+    for (const name of packed) await copyFile(join(programs, name), join(folder, name))
+    expect(await findEncodedFiles(root)).toEqual([])
+    await copyFile(join(programs, packed[0] as string), join(root, 'elsewhere.gz'))
+    await writeFile(join(folder, 'other.wasm.gz'), gzipSync('not the shim\'s'))
+    await writeFile(join(folder, packed[0] as string), gzipSync('another program under its name'))
+    expect((await findEncodedFiles(root)).map((file) => file.path).sort()).toEqual(['elsewhere.gz', join('orivon-programs', packed[0] as string), join('orivon-programs', 'other.wasm.gz')].sort())
   })
 
   it('names the file and what it would take to serve it', async () => {

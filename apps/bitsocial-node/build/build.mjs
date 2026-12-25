@@ -12,7 +12,7 @@
 // - `bundle.json`: each file a page needs to run the node, with its sha256; `build.json`: what was built from.
 //
 // pkc-js comes from the package npm installs at the version in node/package.json; the clone has to be at the same
-// version. The shim comes from the `@orivon/shim` package this repository installs (an esbuild plugin, README.md section Design notes).
+// version. The shim comes from the `orivon-shim` package this repository installs (an esbuild plugin, README.md section Design notes).
 
 import { execFileSync } from 'node:child_process'
 import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'

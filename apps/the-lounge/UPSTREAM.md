@@ -44,7 +44,7 @@ What is ours, and written from scratch:
 
 This repository distributes none of The Lounge. The tree a build produces does: the client upstream
 built, and the server bundled from its sources together with its npm dependencies (MIT, ISC, BSD,
-Apache-2.0 and similar), the Node shim from the package `@orivon/shim` (MIT) and SQLite's
+Apache-2.0 and similar), the Node shim from the package `orivon-shim` (MIT) and SQLite's
 WebAssembly build, `sqlite3.wasm` (from `@sqlite.org/sqlite-wasm`, Apache-2.0). The dependencies'
 legal comments are extracted to `server.mjs.LEGAL.txt` beside the bundle, and upstream's `LICENSE`
 is copied into the served tree. A build served to other people carries each part under its own
