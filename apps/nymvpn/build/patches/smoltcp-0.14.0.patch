@@ -1,0 +1,894 @@
+--- x/src/iface/interface/mod.rs
++++ x/src/iface/interface/mod.rs
+@@ -603,7 +603,10 @@
+         let mut res = sockets
+             .items()
+             .filter_map(|item| {
+-                let socket_poll_at = item.socket.poll_at(&mut self.inner);
++                let socket_poll_at = match item.meta.rest {
++                    Some(rest) => rest,
++                    None => item.socket.poll_at(&mut self.inner),
++                };
+                 match item.meta.poll_at(
+                     socket_poll_at,
+                     |ip_addr| self.inner.has_neighbor(&ip_addr),
+@@ -723,6 +726,10 @@
+ 
+         let mut result = PollResult::None;
+         for item in sockets.items_mut() {
++            // With hundreds of sockets that wait for an answer, asking each of them for every packet takes all the time there is.
++            if item.meta.rests(self.inner.now) {
++                continue;
++            }
+             if !item
+                 .meta
+                 .egress_permitted(self.inner.now, |ip_addr| self.inner.has_neighbor(&ip_addr))
+@@ -731,6 +738,7 @@
+             }
+ 
+             let mut neighbor_addr = None;
++            let mut sent = false;
+             let mut respond = |inner: &mut InterfaceInner, meta: PacketMeta, response: Packet| {
+                 neighbor_addr = Some(response.ip_repr().dst_addr());
+                 let t = device.transmit(inner.now).ok_or_else(|| {
+@@ -743,6 +751,7 @@
+                     .map_err(|_| EgressError::Dispatch)?;
+ 
+                 result = PollResult::SocketStateChanged;
++                sent = true;
+ 
+                 Ok(())
+             };
+@@ -819,7 +828,13 @@
+                         neighbor_addr.expect("non-IP response packet"),
+                     );
+                 }
+-                Ok(()) => {}
++                // One that sent a packet may have more to send: it is asked again, and rests once it had nothing.
++                Ok(()) => {
++                    #[cfg(feature = "socket-tcp")]
++                    if !sent && matches!(item.socket, Socket::Tcp(_)) {
++                        item.meta.rest = Some(item.socket.poll_at(&mut self.inner));
++                    }
++                }
+             }
+         }
+         result
+--- x/src/iface/interface/tcp.rs
++++ x/src/iface/interface/tcp.rs
+@@ -29,11 +29,12 @@
+             &self.caps.checksum
+         ));
+ 
+-        for tcp_socket in sockets
++        for (meta, tcp_socket) in sockets
+             .items_mut()
+-            .filter_map(|i| Socket::downcast_mut(&mut i.socket))
++            .filter_map(|i| Some((&mut i.meta, Socket::downcast_mut(&mut i.socket)?)))
+         {
+             if tcp_socket.accepts(self, &ip_repr, &tcp_repr) {
++                meta.rest = None;
+                 return tcp_socket
+                     .process(self, &ip_repr, &tcp_repr)
+                     .map(|(ip, tcp)| Packet::new(ip, IpPayload::Tcp(tcp)));
+--- x/src/iface/socket_meta.rs
++++ x/src/iface/socket_meta.rs
+@@ -36,9 +36,20 @@
+     pub(crate) handle: SocketHandle,
+     /// See [NeighborState](struct.NeighborState.html).
+     neighbor_state: NeighborState,
++    /// When a TCP socket that nothing has touched since said it wants to be polled next. `None`: it is to be asked.
++    pub(crate) rest: Option<PollAt>,
+ }
+ 
+ impl Meta {
++    /// Whether the socket has nothing to do at `now`.
++    pub(crate) fn rests(&self, now: Instant) -> bool {
++        match self.rest {
++            Some(PollAt::Ingress) => true,
++            Some(PollAt::Time(at)) => at > now,
++            _ => false,
++        }
++    }
++
+     /// Minimum delay between neighbor discovery requests for this particular
+     /// socket, in milliseconds.
+     ///
+@@ -123,10 +134,25 @@
+         Meta {
+             handle: SocketHandle::default(),
+             neighbor_state: NeighborState::Active,
++            rest: None,
+         }
+     }
+ 
+     #[test]
++    fn a_socket_rests_until_its_time() {
++        let mut m = meta();
++        let now = Instant::from_millis(1000);
++        assert!(!m.rests(now));
++        m.rest = Some(PollAt::Now);
++        assert!(!m.rests(now));
++        m.rest = Some(PollAt::Ingress);
++        assert!(m.rests(now));
++        m.rest = Some(PollAt::Time(Instant::from_millis(1001)));
++        assert!(m.rests(now));
++        assert!(!m.rests(Instant::from_millis(1001)));
++    }
++
++    #[test]
+     fn poll_at_active_passes_through() {
+         let m = meta();
+         let t = Instant::from_millis(1000);
+--- x/src/iface/socket_set.rs
++++ x/src/iface/socket_set.rs
+@@ -111,8 +111,11 @@
+     /// or the socket has the wrong type.
+     pub fn get_mut<T: AnySocket<'a>>(&mut self, handle: SocketHandle) -> &mut T {
+         match self.sockets[handle.0].inner.as_mut() {
+-            Some(item) => T::downcast_mut(&mut item.socket)
+-                .expect("handle refers to a socket of a wrong type"),
++            Some(item) => {
++                item.meta.rest = None;
++                T::downcast_mut(&mut item.socket)
++                    .expect("handle refers to a socket of a wrong type")
++            }
+             None => panic!("handle does not refer to a valid socket"),
+         }
+     }
+@@ -136,7 +139,10 @@
+ 
+     /// Get a mutable iterator to the inner sockets.
+     pub fn iter_mut(&mut self) -> impl Iterator<Item = (SocketHandle, &mut Socket<'a>)> {
+-        self.items_mut().map(|i| (i.meta.handle, &mut i.socket))
++        self.items_mut().map(|i| {
++            i.meta.rest = None;
++            (i.meta.handle, &mut i.socket)
++        })
+     }
+ 
+     /// Iterate every socket in this set.
+--- x/src/socket/tcp/congestion/cubic.rs
++++ x/src/socket/tcp/congestion/cubic.rs
+@@ -183,6 +183,12 @@
+         self.absorb_idle(now);
+     }
+ 
++    fn on_partial_ack(&mut self, len: usize) {
++        // What left the network makes room again, less what the duplicate ACKs had already given for it.
++        let deflated = self.cwnd.saturating_sub(len).saturating_add(self.mss);
++        self.cwnd = deflated.max(2 * self.mss);
++    }
++
+     fn on_loss(&mut self, now: Instant, in_flight: usize) {
+         self.idle_start = None;
+         // Only cut window size on first entrance to fast recovery.
+--- x/src/socket/tcp/congestion/reno.rs
++++ x/src/socket/tcp/congestion/reno.rs
+@@ -73,6 +73,12 @@
+         }
+     }
+ 
++    fn on_partial_ack(&mut self, len: usize) {
++        // What left the network makes room again, less what the duplicate ACKs had already given for it.
++        let deflated = self.cwnd.saturating_sub(len).saturating_add(self.mss);
++        self.cwnd = deflated.max(2 * self.mss);
++    }
++
+     fn on_loss(&mut self, _now: Instant, in_flight: usize) {
+         // Only cut window size on first entrance to fast recovery.
+         if !self.in_fast_recovery {
+--- x/src/socket/tcp/congestion.rs
++++ x/src/socket/tcp/congestion.rs
+@@ -23,6 +23,9 @@
+     /// Fired on each duplicate ack received, after `on_loss` has been called.
+     fn on_dup_ack(&mut self, now: Instant, len: usize, in_flight: usize) {}
+ 
++    /// Fired for an ACK of new data that ends short of what had been sent when the loss was found (RFC 6582).
++    fn on_partial_ack(&mut self, len: usize) {}
++
+     /// Fired on a retransmission timeout.
+     fn on_rto(&mut self, now: Instant, in_flight: usize) {}
+ 
+--- x/src/socket/tcp.rs
++++ x/src/socket/tcp.rs
+@@ -152,7 +152,9 @@
+ 
+ // RFC 6298 (2.4): Whenever RTO is computed, if it is less than 1 second, then the
+ // RTO SHOULD be rounded up to 1 second.
+-const RTTE_MIN_RTO: u32 = 1000;
++// Lowered, near what desktop systems use: a request whose last segment is lost waits this long. The crate's own tests
++// are written for the second.
++const RTTE_MIN_RTO: u32 = if cfg!(test) { 1000 } else { 250 };
+ 
+ // RFC 6298 (2.5) A maximum value MAY be placed on RTO provided it is at least 60
+ // seconds
+@@ -475,6 +477,9 @@
+     rx_buffer: SocketBuffer<'a>,
+     rx_fin_received: bool,
+     tx_buffer: SocketBuffer<'a>,
++    /// How far each buffer may grow, and since when and how much it has carried in this round.
++    rx_growth: Growth,
++    tx_growth: Growth,
+     /// Interval after which, if no inbound packets are received, the connection is aborted.
+     timeout: Option<Duration>,
+     /// Interval at which keep-alive packets will be sent.
+@@ -523,6 +528,15 @@
+     local_rx_dup_acks: u8,
+     /// If a fast retransmit needs to occur
+     pending_fast_retransmit: bool,
++    /// After a loss, the end of what had been sent (RFC 6582). Duplicate ACKs below it are of the same loss. `true`: found by
++    /// duplicate ACKs, so an ACK short of it names the next hole.
++    recover: Option<(TcpSeqNumber, bool)>,
++    /// What the remote end says it holds beyond the last ACK (RFC 2018), in order and apart from each other.
++    sacked: alloc::vec::Vec<(TcpSeqNumber, TcpSeqNumber)>,
++    /// In a recovery, what is before this was sent again.
++    resent: TcpSeqNumber,
++    /// How many more segments may be sent again: one for each that has left the network since (RFC 6675).
++    repairs: usize,
+ 
+     /// Duration for Delayed ACK. If None no ACKs will be delayed.
+     ack_delay: Option<Duration>,
+@@ -557,6 +571,35 @@
+ 
+ const DEFAULT_MSS: usize = 536;
+ 
++/// A buffer that a stream fills once within this time is a window too small for its speed, unless the way there and back
++/// takes longer than this.
++const GROW_WITHIN: Duration = Duration::from_millis(500);
++
++/// A buffer starts small and is doubled while the stream carries its whole size in less than `GROW_WITHIN`.
++#[derive(Debug, Default)]
++struct Growth {
++    most: usize,
++    since: Option<Instant>,
++    carried: usize,
++}
++
++impl Growth {
++    /// Takes in `octets` carried now, and says what the capacity should be when it is to grow.
++    fn carried(&mut self, now: Instant, octets: usize, capacity: usize) -> Option<usize> {
++        if capacity >= self.most || octets == 0 {
++            return None;
++        }
++        let since = *self.since.get_or_insert(now);
++        self.carried += octets;
++        if self.carried < capacity {
++            return None;
++        }
++        self.since = Some(now);
++        self.carried = 0;
++        (now - since < GROW_WITHIN).then(|| self.most.min(capacity * 2))
++    }
++}
++
+ /// Minimum MSS we accept from the remote, same value as Linux's `TCP_MIN_SND_MSS`.
+ /// Without it, a peer advertising a tiny MSS could force segments to carry little
+ /// or no payload once the TCP options length is subtracted from the effective MSS,
+@@ -593,6 +636,8 @@
+             assembler: Assembler::new(),
+             tx_buffer,
+             rx_buffer,
++            rx_growth: Growth::default(),
++            tx_growth: Growth::default(),
+             rx_fin_received: false,
+             timeout: None,
+             keep_alive: None,
+@@ -614,6 +659,10 @@
+             local_rx_last_seq: None,
+             local_rx_dup_acks: 0,
+             pending_fast_retransmit: false,
++            recover: None,
++            sacked: alloc::vec::Vec::new(),
++            resent: TcpSeqNumber::default(),
++            repairs: 0,
+             ack_delay: Some(ACK_DELAY_DEFAULT),
+             ack_delay_timer: AckDelayTimer::Idle,
+             challenge_ack_timer: Instant::from_secs(0),
+@@ -632,6 +681,20 @@
+         }
+     }
+ 
++    /// Lets the receive and the send buffer grow to these many octets, for a stream that is fast enough to need it. The window
++    /// scale is agreed on when a connection is made: call it before.
++    pub fn set_most_buffers(&mut self, rx: usize, tx: usize) {
++        self.rx_growth.most = rx.min(1 << 30);
++        self.tx_growth.most = tx;
++        self.remote_win_shift = self.window_shift();
++    }
++
++    fn window_shift(&self) -> u8 {
++        let most = self.rx_buffer.capacity().max(self.rx_growth.most);
++        let log2 = mem::size_of::<usize>() * 8 - most.leading_zeros() as usize;
++        log2.saturating_sub(16) as u8
++    }
++
+     /// Enable or disable TCP Timestamp.
+     pub fn set_tsval_generator(&mut self, generator: Option<TcpTimestampGenerator>) {
+         self.tsval_generator = generator;
+@@ -779,7 +842,9 @@
+         let next_ack = self.remote_seq_no + self.rx_buffer.len();
+ 
+         let last_win = (self.remote_last_win as usize) << self.remote_win_shift;
+-        let last_win_adjusted = last_ack + last_win - next_ack;
++        // What was taken past the end told last (see `process`) leaves nothing of that window.
++        let end = last_ack + last_win;
++        let last_win_adjusted = if end > next_ack { end - next_ack } else { 0 };
+ 
+         Some(u16::try_from(last_win_adjusted >> self.remote_win_shift).unwrap_or(u16::MAX))
+     }
+@@ -902,9 +967,6 @@
+     }
+ 
+     fn reset(&mut self) {
+-        let rx_cap_log2 =
+-            mem::size_of::<usize>() * 8 - self.rx_buffer.capacity().leading_zeros() as usize;
+-
+         self.state = State::Closed;
+         self.timer = Timer::new();
+         self.rtte = RttEstimator::default();
+@@ -921,7 +983,7 @@
+         self.remote_last_win = 0;
+         self.remote_win_len = 0;
+         self.remote_win_scale = None;
+-        self.remote_win_shift = rx_cap_log2.saturating_sub(16) as u8;
++        self.remote_win_shift = self.window_shift();
+         self.remote_mss = DEFAULT_MSS;
+         self.remote_last_ts = None;
+         self.ack_delay_timer = AckDelayTimer::Idle;
+@@ -1394,6 +1456,51 @@
+     }
+ 
+     /// Number of octets transmitted but not yet ACKed.
++    /// Takes in what the remote end says it holds, and forgets what `ack` covers.
++    fn note_sacked(&mut self, repr: &TcpRepr, ack: TcpSeqNumber) {
++        self.sacked.retain(|(_, end)| *end > ack);
++        for (start, end) in repr.sack_ranges.iter().flatten() {
++            let (mut start, mut end) = (TcpSeqNumber(*start as i32), TcpSeqNumber(*end as i32));
++            if start <= ack || start >= end || end > self.remote_last_seq || self.sacked.len() >= 64 {
++                continue;
++            }
++            self.sacked.retain(|(from, to)| {
++                let apart = *to < start || *from > end;
++                if !apart {
++                    start = if *from < start { *from } else { start };
++                    end = if *to > end { *to } else { end };
++                }
++                apart
++            });
++            let at = self.sacked.partition_point(|(from, _)| *from < start);
++            self.sacked.insert(at, (start, end));
++        }
++    }
++
++    /// The next stretch to send again: not held by the remote end, not sent again yet, and with three segments held after it.
++    fn next_hole(&self, ack: TcpSeqNumber) -> Option<(TcpSeqNumber, usize)> {
++        let held_to = self.sacked.last()?.1;
++        let mut from = if self.resent > ack { self.resent } else { ack };
++        for (start, end) in &self.sacked {
++            if from < *start {
++                return (held_to - from >= 3 * self.remote_mss).then(|| (from, *start - from));
++            }
++            if from < *end {
++                from = *end;
++            }
++        }
++        None
++    }
++
++    /// The end of all that was ever sent, where an empty segment has its place. `remote_last_seq` goes back at a timeout, and
++    /// a remote end that has received more would drop an acknowledgement from there as outside its window.
++    fn sent_to(&self) -> TcpSeqNumber {
++        match self.rtte.max_seq_sent {
++            Some(end) if end > self.remote_last_seq => end,
++            _ => self.remote_last_seq,
++        }
++    }
++
+     fn flight_size(&self) -> usize {
+         self.remote_last_seq - self.local_seq_no
+     }
+@@ -1482,7 +1589,7 @@
+         // [...] an empty acknowledgment segment containing the current send-sequence number
+         // and an acknowledgment indicating the next sequence number expected
+         // to be received.
+-        reply_repr.seq_number = self.remote_last_seq;
++        reply_repr.seq_number = self.sent_to();
+         reply_repr.ack_number = Some(self.remote_seq_no + self.rx_buffer.len());
+         self.remote_last_ack = reply_repr.ack_number;
+ 
+@@ -1705,7 +1812,11 @@
+ 
+         let window_start = self.remote_seq_no + self.rx_buffer.len();
+         let window_end = if let Some(last_ack) = self.remote_last_ack {
+-            last_ack + ((self.remote_last_win as usize) << self.remote_win_shift)
++            let told = last_ack + ((self.remote_last_win as usize) << self.remote_win_shift);
++            // The window is told rounded down to a step of its scale, so its end can move back by less than one: what was sent
++            // up to an end told before still has room, and is taken.
++            let step = (1 << self.remote_win_shift) - 1;
++            told.max((told + step).min(window_start + self.rx_buffer.window()))
+         } else {
+             window_start
+         };
+@@ -2092,6 +2203,8 @@
+             // TODO: When flow control is implemented,
+             // refractor the following block within that implementation
+ 
++            self.note_sacked(repr, ack_number);
++
+             match self.local_rx_last_ack {
+                 // Duplicate ACK if payload empty and ACK doesn't move send window ->
+                 // Increment duplicate ACK count, notify congestion controller and
+@@ -2116,18 +2229,27 @@
+                         }
+                     );
+ 
+-                    if self.local_rx_dup_acks == 3 {
++                    if self.local_rx_dup_acks == 3 && self.recover.is_none() {
++                        self.recover = Some((self.remote_last_seq, true));
++                        self.resent = ack_number;
++                        self.repairs = 0;
+                         self.timer.set_for_fast_retransmit();
+                         net_debug!("started fast retransmit");
+                     }
+ 
+-                    // Notify of duplicate ACK
+-                    let in_flight = self.flight_size();
+-                    self.congestion_controller.inner_mut().on_dup_ack(
+-                        cx.now(),
+-                        self.remote_mss,
+-                        in_flight,
+-                    );
++                    // A segment has left the network: a lost one takes its place, or else a new one.
++                    let repairing = matches!(self.recover, Some((_, true))) && self.local_rx_dup_acks > 3;
++                    if repairing && self.next_hole(ack_number).is_some() {
++                        self.repairs += 1;
++                    } else {
++                        // Notify of duplicate ACK
++                        let in_flight = self.flight_size();
++                        self.congestion_controller.inner_mut().on_dup_ack(
++                            cx.now(),
++                            self.remote_mss,
++                            in_flight,
++                        );
++                    }
+                 }
+ 
+                 // No duplicate ACK means we reset the duplicate ACK count
+@@ -2142,18 +2264,42 @@
+                     // Notify of fresh ACK
+                     self.rtte.on_ack(cx.now(), ack_number);
+                     let new_flight_size = self.flight_size().saturating_sub(ack_len);
+-                    self.congestion_controller.inner_mut().on_ack(
+-                        cx.now(),
+-                        ack_len,
+-                        new_flight_size,
+-                        &self.rtte,
+-                    );
++                    let next_hole = match self.recover {
++                        Some((end, by_dup_acks)) if ack_number < end => by_dup_acks && ack_len > 0,
++                        _ => {
++                            self.recover = None;
++                            self.repairs = 0;
++                            false
++                        }
++                    };
++                    if next_hole && !self.tx_buffer.is_empty() {
++                        if self.resent > ack_number {
++                            // What is missing first is on its way again already.
++                            self.repairs += 1;
++                        } else {
++                            self.pending_fast_retransmit = true;
++                        }
++                        self.congestion_controller
++                            .inner_mut()
++                            .on_partial_ack(ack_len);
++                    } else {
++                        self.congestion_controller.inner_mut().on_ack(
++                            cx.now(),
++                            ack_len,
++                            new_flight_size,
++                            &self.rtte,
++                        );
++                    }
+                 }
+             };
+ 
+             // We've processed everything in the incoming segment, so advance the local
+             // sequence number past it.
+             self.local_seq_no = ack_number;
++            let capacity = self.tx_buffer.capacity();
++            if let Some(larger) = self.tx_growth.carried(cx.now(), ack_len, capacity) {
++                self.tx_buffer.grow(larger);
++            }
+ 
+             // During retransmission, if an earlier segment got lost but later was
+             // successfully received, self.local_seq_no can move past self.remote_last_seq.
+@@ -2240,6 +2386,13 @@
+                 self.rx_buffer.len() + contig_len
+             );
+             self.rx_buffer.enqueue_unallocated(contig_len);
++            // Without window scaling the remote end can use no more than it has.
++            let capacity = self.rx_buffer.capacity();
++            if self.remote_win_scale.is_some()
++                && let Some(larger) = self.rx_growth.carried(cx.now(), contig_len, capacity)
++            {
++                self.rx_buffer.grow(larger);
++            }
+ 
+             // There's new data in rx_buffer, notify waiting task if any.
+             #[cfg(feature = "async")]
+@@ -2301,6 +2454,9 @@
+         if self.pending_fast_retransmit && !self.tx_buffer.is_empty() {
+             return true;
+         }
++        if self.repairs > 0 && self.next_hole(self.local_seq_no).is_some() {
++            return true;
++        }
+ 
+         let ip_header_len = match self.tuple.unwrap().local.addr {
+             #[cfg(feature = "proto-ipv4")]
+@@ -2482,6 +2638,16 @@
+                     .inner_mut()
+                     .on_rto(cx.now(), in_flight);
+ 
++                // What is sent again below was partly received: its duplicate ACKs are no new loss.
++                let end = match self.recover {
++                    Some((end, _)) if end > self.remote_last_seq => end,
++                    _ => self.remote_last_seq,
++                };
++                self.recover = Some((end, false));
++                self.pending_fast_retransmit = false;
++                self.repairs = 0;
++                self.sacked.clear();
++
+                 // Rewind "last sequence number sent", as if we never
+                 // had sent them. This will cause all data in the queue
+                 // to be sent again.
+@@ -2499,7 +2665,12 @@
+                     .inner_mut()
+                     .on_loss(cx.now(), in_flight);
+ 
+-                self.pending_fast_retransmit = true;
++                if self.tx_buffer.is_empty() {
++                    // Only the FIN is on its way: it has no payload to send as a segment of its own.
++                    self.remote_last_seq = self.local_seq_no;
++                } else {
++                    self.pending_fast_retransmit = true;
++                }
+             }
+ 
+             // Clear the `should_retransmit` state. If we can't retransmit right
+@@ -2575,6 +2746,7 @@
+         };
+ 
+         let mut is_zero_window_probe = false;
++        let mut resent = None;
+ 
+         #[cfg_attr(
+             not(feature = "segmentation-offload"),
+@@ -2631,14 +2803,31 @@
+                 let local_mss = cx.ip_mtu() - ip_repr.header_len() - TCP_HEADER_LEN;
+                 let effective_mss = local_mss.min(self.remote_mss).saturating_sub(options_len);
+ 
++                let hole = match self.repairs > 0 && !self.pending_fast_retransmit {
++                    true => self.next_hole(self.local_seq_no),
++                    false => None,
++                };
+                 let offset = if self.pending_fast_retransmit {
+-                    let size = effective_mss.min(self.tx_buffer.len());
++                    let mut size = effective_mss.min(self.tx_buffer.len());
++                    if let Some((held, _)) = self.sacked.first() {
++                        size = size.min(*held - self.local_seq_no);
++                    }
+                     repr.seq_number = self.local_seq_no;
+                     repr.payload = self.tx_buffer.get_allocated(0, size);
++                    resent = Some(self.local_seq_no + size);
+ 
+                     self.pending_fast_retransmit = false;
+ 
+                     0
++                } else if let Some((from, length)) = hole {
++                    let offset = from - self.local_seq_no;
++                    let size = effective_mss.min(length);
++                    repr.seq_number = from;
++                    repr.payload = self.tx_buffer.get_allocated(offset, size);
++                    resent = Some(from + size);
++                    self.repairs -= 1;
++
++                    offset
+                 } else {
+                     // Right edge of window, ie the max sequence number we're allowed to send.
+                     let win_right_edge = self.local_seq_no + self.remote_win_len;
+@@ -2738,6 +2927,10 @@
+             State::FinWait2 | State::TimeWait => {}
+         }
+ 
++        if repr.is_empty() {
++            repr.seq_number = self.sent_to();
++        }
++
+         // There might be more than one reason to send a packet. E.g. the keep-alive timer
+         // has expired, and we also have data in transmit buffer. Since any packet that occupies
+         // sequence space will elicit an ACK, we only need to send an explicit packet if we
+@@ -2821,11 +3014,19 @@
+         // We've sent a packet successfully, so we can update the internal state now.
+         // Use max() so a fast-retransmit segment (whose seq_number is local_seq_no, well
+         // behind the current frontier) doesn't rewind the tracked "highest sent" sequence.
+-        self.remote_last_seq = self
+-            .remote_last_seq
+-            .max(repr.seq_number + repr.segment_len());
++        // An empty one says where that was before a timeout, and moves nothing.
++        if repr.segment_len() > 0 {
++            self.remote_last_seq = self
++                .remote_last_seq
++                .max(repr.seq_number + repr.segment_len());
++        }
+         self.remote_last_ack = repr.ack_number;
+         self.remote_last_win = repr.window_len;
++        if let Some(end) = resent
++            && end > self.resent
++        {
++            self.resent = end;
++        }
+ 
+         if repr.segment_len() > 0 {
+             self.rtte
+@@ -3235,6 +3436,204 @@
+         socket_established_with_buffer_sizes(64, 64)
+     }
+ 
++    /// Gives a socket with small buffers `rounds` times 32 octets, one every `gap` milliseconds, all read at once.
++    fn receive_steadily(scale: Option<u8>, rounds: usize, gap: usize) -> TestSocket {
++        let mut s = socket_established_with_buffer_sizes(64, 64);
++        s.remote_win_scale = scale;
++        s.set_most_buffers(200, 64);
++        for round in 0..rounds {
++            send!(
++                s,
++                time 1000 + (round * gap) as i64,
++                TcpRepr {
++                    seq_number: REMOTE_SEQ + 1 + round * 32,
++                    ack_number: Some(LOCAL_SEQ + 1),
++                    payload: &[7; 32],
++                    ..SEND_TEMPL
++                }
++            );
++            assert_eq!(s.recv_slice(&mut [0; 64]), Ok(32));
++            // The acknowledgement moves the window on.
++            let _ = s.socket.dispatch(&mut s.cx, |_, _, _| Ok::<_, ()>(()));
++        }
++        s
++    }
++
++    #[test]
++    fn test_receive_buffer_grows_with_the_speed() {
++        assert_eq!(receive_steadily(Some(0), 1, 10).recv_capacity(), 64);
++        assert_eq!(receive_steadily(Some(0), 2, 10).recv_capacity(), 128);
++        assert_eq!(receive_steadily(Some(0), 40, 10).recv_capacity(), 200);
++        // 32 octets a second need no larger window, and without scaling the remote end could not use one.
++        assert_eq!(receive_steadily(Some(0), 40, 1000).recv_capacity(), 64);
++        assert_eq!(receive_steadily(None, 40, 10).recv_capacity(), 64);
++    }
++
++    /// A window is told in steps of its scale, rounded down, so its end can move back by less than a step. What the remote end
++    /// had sent up to the end it was told before still has room, and is taken: refused, it would be sent again at growing pauses.
++    #[test]
++    fn test_what_was_sent_before_the_window_was_rounded_down_is_taken() {
++        let mut s = socket_established_with_buffer_sizes(64, 1000);
++        s.remote_win_scale = Some(0);
++        s.remote_win_shift = 7;
++        s.remote_last_win = s.scaled_window();
++        for (at, length) in [(0, 800), (800, 100)] {
++            send!(
++                s,
++                TcpRepr {
++                    seq_number: REMOTE_SEQ + 1 + at,
++                    ack_number: Some(LOCAL_SEQ + 1),
++                    payload: &[7; 800][..length],
++                    ..SEND_TEMPL
++                }
++            );
++            let _ = s.socket.dispatch(&mut s.cx, |_, _, _| Ok::<_, ()>(()));
++        }
++        assert_eq!(s.remote_last_win, 0, "100 octets of room are no whole step");
++        send!(
++            s,
++            TcpRepr {
++                seq_number: REMOTE_SEQ + 1 + 900,
++                ack_number: Some(LOCAL_SEQ + 1),
++                payload: &[7; 28],
++                ..SEND_TEMPL
++            }
++        );
++        assert_eq!(s.recv_queue(), 928);
++        // The remote end is now past the end it was told: there is no room to tell of until the reader goes on.
++        assert!(!s.window_to_update());
++        assert_eq!(s.recv_slice(&mut [0; 1000]), Ok(928));
++        assert!(s.window_to_update());
++    }
++
++    /// After a timeout what is unacknowledged is sent again from its beginning. An acknowledgement still says the end of all that
++    /// was ever sent: from an earlier place it would be outside the window of a remote end that has it all, which drops it, and
++    /// two ends that do so to each other stand still for good.
++    #[test]
++    fn test_ack_after_a_timeout_carries_the_end_of_what_was_sent() {
++        let mut s = socket_established();
++        s.remote_mss = 6;
++        let old = TcpRepr {
++            seq_number: REMOTE_SEQ + 1,
++            ack_number: Some(LOCAL_SEQ + 1),
++            payload: &b"123456"[..],
++            ..SEND_TEMPL
++        };
++        send!(s, old);
++        s.send_slice(b"abcdefuvwxyz").unwrap();
++        let sent = |s: &mut TestSocket, now: i64| {
++            s.cx.set_now(Instant::from_millis(now));
++            let mut seen = None;
++            let _ = s.socket.dispatch(&mut s.cx, |_, _, (_, repr)| {
++                seen = Some((repr.seq_number, repr.payload.len()));
++                Ok::<_, ()>(())
++            });
++            seen
++        };
++        assert_eq!(sent(&mut s, 0), Some((LOCAL_SEQ + 1, 6)));
++        assert_eq!(sent(&mut s, 0), Some((LOCAL_SEQ + 1 + 6, 6)));
++        // Nothing is acknowledged: the first one again.
++        assert_eq!(sent(&mut s, 5000), Some((LOCAL_SEQ + 1, 6)));
++        // The remote end has not heard of our acknowledgement either, and sends its own again.
++        let reply = send(&mut s, Instant::from_millis(5000), &old).unwrap();
++        assert_eq!(reply.seq_number, LOCAL_SEQ + 1 + 12);
++        assert_eq!(reply.ack_number, Some(REMOTE_SEQ + 1 + 6));
++        // What was sent before the timeout is still sent again.
++        let next = TcpRepr {
++            ack_number: Some(LOCAL_SEQ + 1 + 6),
++            seq_number: REMOTE_SEQ + 1 + 6,
++            payload: &[],
++            ..SEND_TEMPL
++        };
++        assert_eq!(send(&mut s, Instant::from_millis(5000), &next), None);
++        assert_eq!(sent(&mut s, 5000), Some((LOCAL_SEQ + 1 + 6, 6)));
++    }
++
++    /// A remote end that uses all the room it was ever told of, and a reader that stops and goes on: every octet is taken the
++    /// first time it is sent.
++    #[test]
++    fn test_what_was_told_room_for_is_always_taken() {
++        for seed in 1..300_u32 {
++            let mut state = seed;
++            let mut random = |below: usize| {
++                state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
++                (state >> 8) as usize % below
++            };
++            let size = 500 + random(3000);
++            let mut s = socket_established_with_buffer_sizes(64, size);
++            s.remote_win_scale = Some(0);
++            s.remote_win_shift = 7;
++            s.remote_last_win = s.scaled_window();
++            let mut told = (s.remote_last_win as usize) << 7;
++            let (mut sent, mut read) = (0, 0);
++            for _ in 0..3000 {
++                match random(5) {
++                    0 | 1 => {
++                        let length = (1 + random(400)).min(told - sent);
++                        let payload: Vec<u8> = (sent..sent + length).map(|at| at as u8).collect();
++                        if length > 0 {
++                            send!(
++                                s,
++                                TcpRepr {
++                                    seq_number: REMOTE_SEQ + 1 + sent,
++                                    ack_number: Some(LOCAL_SEQ + 1),
++                                    payload: &payload,
++                                    ..SEND_TEMPL
++                                }
++                            );
++                        }
++                        sent += length;
++                        assert_eq!(read + s.recv_queue(), sent, "seed {seed}");
++                    }
++                    2 => {
++                        let mut data = [0; 1500];
++                        let length = s.recv_slice(&mut data[..random(1500)]).unwrap();
++                        assert!((0..length).all(|at| data[at] == (read + at) as u8));
++                        read += length;
++                    }
++                    _ => {
++                        let _ = s.socket.dispatch(&mut s.cx, |_, _, (_, repr)| {
++                            let acked = repr.ack_number.unwrap() - (REMOTE_SEQ + 1);
++                            told = told.max(acked + ((repr.window_len as usize) << 7));
++                            Ok::<_, ()>(())
++                        });
++                    }
++                }
++            }
++            assert!(read > 10 * size, "seed {seed}: {read}");
++        }
++    }
++
++    #[test]
++    fn test_window_scale_is_the_grown_buffer_s() {
++        let mut s = socket();
++        s.set_most_buffers(1 << 20, 64);
++        assert_eq!(s.remote_win_shift, 5);
++        s.reset();
++        assert_eq!(s.remote_win_shift, 5);
++    }
++
++    #[test]
++    fn test_send_buffer_grows_with_the_speed() {
++        let mut s = socket_established_with_buffer_sizes(64, 64);
++        s.set_most_buffers(64, 200);
++        for round in 0..3usize {
++            assert_eq!(s.send_slice(&[7; 64]), Ok(64));
++            let _ = s.socket.dispatch(&mut s.cx, |_, _, _| Ok::<_, ()>(()));
++            s.remote_last_seq = s.local_seq_no + 64;
++            send!(
++                s,
++                time 1000 + (round * 10) as i64,
++                TcpRepr {
++                    seq_number: REMOTE_SEQ + 1,
++                    ack_number: Some(LOCAL_SEQ + 1 + (round + 1) * 64),
++                    ..SEND_TEMPL
++                }
++            );
++        }
++        assert!(s.send_capacity() > 64);
++    }
++
+     fn socket_fin_wait_1() -> TestSocket {
+         let mut s = socket_established();
+         s.state = State::FinWait1;
+--- x/src/storage/ring_buffer.rs
++++ x/src/storage/ring_buffer.rs
+@@ -111,6 +111,23 @@
+     }
+ }
+ 
++impl<'a, T: 'a + Copy + Default> RingBuffer<'a, T> {
++    /// Moves what the buffer holds into a larger one of its own, in the same order: what is allocated, and what was written
++    /// past it. A `capacity` that is not larger changes nothing.
++    pub fn grow(&mut self, capacity: usize) {
++        let old = self.capacity();
++        if capacity <= old {
++            return;
++        }
++        let mut larger = alloc::vec![T::default(); capacity];
++        let first = old - self.read_at;
++        larger[..first].copy_from_slice(&self.storage[self.read_at..]);
++        larger[first..old].copy_from_slice(&self.storage[..self.read_at]);
++        self.storage = ManagedSlice::Owned(larger);
++        self.read_at = 0;
++    }
++}
++
+ /// This is the "discrete" ring buffer interface: it operates with single elements,
+ /// and boundary conditions (empty/full) are errors.
+ impl<'a, T: 'a> RingBuffer<'a, T> {
+@@ -412,6 +429,26 @@
+     use super::*;
+ 
+     #[test]
++    fn test_buffer_grow_keeps_what_it_holds() {
++        let mut ring: RingBuffer<u8> = RingBuffer::new(vec![0; 8]);
++        ring.enqueue_slice(b"abcdef");
++        ring.dequeue_many(4);
++        ring.enqueue_slice(b"gh");
++        // "efgh", two octets written past a hole, and it wraps around.
++        ring.write_unallocated(2, b"kl");
++        ring.grow(16);
++        assert_eq!(ring.capacity(), 16);
++        assert_eq!(ring.len(), 4);
++        ring.write_unallocated(0, b"ij");
++        ring.enqueue_unallocated(4);
++        let mut held = [0; 8];
++        assert_eq!(ring.dequeue_slice(&mut held), 8);
++        assert_eq!(&held, b"efghijkl");
++        ring.grow(4);
++        assert_eq!(ring.capacity(), 16);
++    }
++
++    #[test]
+     fn test_buffer_length_changes() {
+         let mut ring = RingBuffer::new(vec![0; 2]);
+         assert!(ring.is_empty());

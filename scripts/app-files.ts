@@ -144,6 +144,13 @@ const NODE_TEST_SUPPORT = /^apps\/[a-z0-9-]+\/node\/test\/support\/[a-z0-9-]+\.t
 const NODE_PACKAGE_LICENCE = /^apps\/[a-z0-9-]+\/node\/orivon-[a-z0-9-]+\/LICENSE$/
 
 /**
+ * NymVPN, an app written here on Nym's libraries and under GPL-3.0-only as a whole (`LICENSE`): the contract between its program and
+ * its page, the plans and codes the page offers, the changes its build makes to five crates (patches, whose context lines are those
+ * crates'), two answers of Nym's public directory its tests read, and test code that is not itself a test file. Each is named.
+ */
+const NYMVPN_FILE = /^apps\/nymvpn\/(?:LICENSE|PROTOCOL\.md|plans\.json|referral\.json|build\/patches\/(?:nym|(?:boringtun|hyper-util|smoltcp|tokio-smoltcp)-[0-9.]+)\.patch|daemon\/\.gitignore|daemon\/link\/tests\/data\/(?:described|dvpn)\.json|test\/(?:harness|page)\.ts|test\/(?:fake-program|live|node-launch|node-net|plans\.live|shim-host)\.mjs)$/
+
+/**
  * Each site's own folder as a repository path, the `sites` of `isAllowedAppFile`. It is the
  * `site` field whether or not the recipe has a `build`: with one, the folder is the source
  * and stays admitted, and what the build writes is a folder no rule here admits.
@@ -156,6 +163,6 @@ export function declaredSites (recipes: readonly Recipe[]): string[] {
 export function isAllowedAppFile (path: string, sites: readonly string[]): boolean {
   if (PORT_FILES.some((pattern) => pattern.test(path)) || LAUNCHER_FILE.test(path) || SITE_TEST_FILE.test(path)) return true
   if (DIRECTORY_ICON.test(path) || VERIFICATION_HELPER.test(path) || TEST_SUPPORT.test(path) || ID_TEST_SUPPORT.test(path) || ID_PROTOCOL.test(path) || ID_SHOTS.test(path) || ID_FONTS.test(path) || BITSOCIAL_PLAIN_BROWSER.test(path)) return true
-  if (PAGE_FILE.test(path) || DAEMON_FILE.test(path) || BUILD_MODULE.test(path) || WIKI_FILE.test(path) || RELAY_FILE.test(path) || NODE_FILE.test(path) || NODE_TEST_SUPPORT.test(path) || NODE_PACKAGE_LICENCE.test(path)) return true
+  if (PAGE_FILE.test(path) || DAEMON_FILE.test(path) || BUILD_MODULE.test(path) || WIKI_FILE.test(path) || RELAY_FILE.test(path) || NODE_FILE.test(path) || NODE_TEST_SUPPORT.test(path) || NODE_PACKAGE_LICENCE.test(path) || NYMVPN_FILE.test(path)) return true
   return SITE_FILE.test(path) && sites.some((site) => path.startsWith(`${site.replace(/\/+$/, '')}/`))
 }

@@ -168,6 +168,16 @@ describe('isAllowedAppFile', () => {
       expect(isAllowedAppFile(path, ['apps/x/site'])).toBe(false)
     }
   })
+
+  it('admits the files of NymVPN by their names, and no others beside them', () => {
+    for (const path of ['LICENSE', 'PROTOCOL.md', 'plans.json', 'referral.json', 'build/patches/nym.patch', 'build/patches/smoltcp-0.14.0.patch', 'daemon/link/tests/data/dvpn.json', 'test/harness.ts', 'test/plans.live.mjs']) {
+      expect(isAllowedAppFile(`apps/nymvpn/${path}`, []), path).toBe(true)
+      expect(isAllowedAppFile(`apps/x/${path}`, []), path).toBe(false)
+    }
+    for (const path of ['NOTICE', 'keys.json', 'build/patches/other-1.0.0.patch', 'daemon/link/tests/data/more.json', 'test/other.mjs']) {
+      expect(isAllowedAppFile(`apps/nymvpn/${path}`, []), path).toBe(false)
+    }
+  })
 })
 
 describe('a site with a build', () => {
