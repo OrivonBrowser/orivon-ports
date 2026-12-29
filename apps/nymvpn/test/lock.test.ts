@@ -41,8 +41,10 @@ describe('UPSTREAM.md', () => {
     expect(listed.map((crate) => crate.join(' ')).filter((crate) => !held.has(crate))).toEqual([])
   })
 
-  it('names the files with GPL headers, and that Nym has to settle them before publishing', () => {
+  it('names the files with GPL headers, and puts the whole app under that licence, with its text and in the crates', () => {
     expect(text).toContain('GPL-3.0-only')
-    expect(text).toMatch(/must be settled with Nym, in writing, before the app is\s+published/)
+    expect(text).toMatch(/^## Licence of this app: GPL-3\.0-only$/m)
+    expect(readFileSync(new URL('../LICENSE', import.meta.url), 'utf8')).toMatch(/^\s*GNU GENERAL PUBLIC LICENSE\s+Version 3, 29 June 2007/)
+    expect(readFileSync(new URL('../daemon/Cargo.toml', import.meta.url), 'utf8')).toContain('license = "GPL-3.0-only"')
   })
 })
