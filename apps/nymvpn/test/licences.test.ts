@@ -24,6 +24,7 @@ describe('the licences the build knows', () => {
   it('reads an expression and takes what it must of it', () => {
     expect(licenceIds('MIT OR Apache-2.0')).toEqual(['Apache-2.0'])
     expect(licenceIds('MIT/Apache-2.0')).toEqual(['Apache-2.0'])
+    expect(licenceIds('BlueOak-1.0.0')).toEqual(['BlueOak-1.0.0'])
     expect(licenceIds('(MIT OR Apache-2.0) AND Unicode-3.0')).toEqual(['Apache-2.0', 'Unicode-3.0'])
     expect(licenceIds('Apache-2.0 WITH LLVM-exception OR MIT')).toEqual(['Apache-2.0'])
     expect(licenceIds('GPL-3.0-only OR MIT')).toEqual(['MIT'])

@@ -4,10 +4,11 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 
-// In the order an "OR" is settled: the first of these that can be taken, is.
+// Each can be combined into a work under GPL-3.0, which this app is. In the order an "OR" is settled: the first of these that can
+// be taken, is.
 const KNOWN = [
   'Apache-2.0', 'MIT', 'BSD-3-Clause', 'BSD-2-Clause', 'ISC', 'Zlib', '0BSD', 'CC0-1.0', 'MIT-0', 'Unlicense', 'BSL-1.0',
-  'Unicode-3.0', 'CDLA-Permissive-2.0', 'MPL-2.0'
+  'Unicode-3.0', 'CDLA-Permissive-2.0', 'BlueOak-1.0.0', 'MPL-2.0'
 ]
 
 const BSD_3 = `Copyright (c) <copyright holders>
