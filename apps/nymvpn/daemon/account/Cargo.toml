@@ -1,0 +1,32 @@
+[package]
+name = "nymvpn-account"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+nym-credentials-interface = { workspace = true }
+nym-crypto = { workspace = true }
+nym-ecash-time = { workspace = true }
+async-trait = { workspace = true }
+base64 = { workspace = true }
+bs58 = { workspace = true }
+hex = { workspace = true }
+rand = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+time = { workspace = true }
+tokio = { workspace = true }
+zeroize = { workspace = true }
+bech32 = "0.11"
+bip32 = { version = "0.5", default-features = false, features = ["alloc", "secp256k1"] }
+bip39 = { version = "2", features = ["zeroize"] }
+k256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
+ripemd = "0.1"
+
+[dev-dependencies]
+nym-compact-ecash = { workspace = true }
+tokio = { workspace = true, features = ["test-util", "macros", "rt"] }

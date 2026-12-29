@@ -1,0 +1,55 @@
+--- x/Cargo.toml
++++ x/Cargo.toml
+@@ -64,13 +64,15 @@
+ version = "0.2"
+ 
+ [dependencies.smoltcp]
+-version = "0.13"
++version = "0.14"
+ features = [
+     "std",
+     "async",
+     "socket-tcp",
+     "socket-udp",
+     "socket-raw",
++    "socket-tcp-cubic",
++    "assembler-max-segment-count-32",
+     "medium-ethernet",
+     "medium-ip",
+ ]
+--- x/src/socket_allocator.rs
++++ x/src/socket_allocator.rs
+@@ -14,6 +14,9 @@
+ pub struct BufferSize {
+     pub tcp_rx_size: usize,
+     pub tcp_tx_size: usize,
++    /// How far the buffers of a fast stream may grow.
++    pub tcp_rx_most: usize,
++    pub tcp_tx_most: usize,
+     pub udp_rx_size: usize,
+     pub udp_tx_size: usize,
+     pub udp_rx_meta_size: usize,
+@@ -29,6 +32,8 @@
+         BufferSize {
+             tcp_rx_size: 8192,
+             tcp_tx_size: 8192,
++            tcp_rx_most: 8192,
++            tcp_tx_most: 8192,
+             udp_rx_size: 8192,
+             udp_tx_size: 8192,
+             udp_rx_meta_size: 32,
+@@ -78,7 +83,13 @@
+     fn alloc_tcp_socket(&self) -> tcp::Socket<'static> {
+         let rx_buffer = tcp::SocketBuffer::new(vec![0; self.buffer_size.tcp_rx_size]);
+         let tx_buffer = tcp::SocketBuffer::new(vec![0; self.buffer_size.tcp_tx_size]);
+-        let tcp = tcp::Socket::new(rx_buffer, tx_buffer);
++        let mut tcp = tcp::Socket::new(rx_buffer, tx_buffer);
++        tcp.set_most_buffers(self.buffer_size.tcp_rx_most, self.buffer_size.tcp_tx_most);
++        // Without it a sender fills the whole window whatever the path loses.
++        tcp.set_congestion_control(tcp::CongestionControl::Cubic);
++        // A peer that went away without a word is found, and its socket and buffers freed.
++        tcp.set_keep_alive(Some(smoltcp::time::Duration::from_secs(30)));
++        tcp.set_timeout(Some(smoltcp::time::Duration::from_secs(120)));
+ 
+         tcp
+     }

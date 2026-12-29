@@ -1,0 +1,58 @@
+[workspace]
+members = ["account", "link", "nymvpnd"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+# `../src/nym` is Nym's repository at the commit UPSTREAM.md names, with patches/nym.patch applied; the crates beside it are the
+# published ones with their own patch. build/build.mjs lays them out.
+[workspace.dependencies]
+nymvpn-account = { path = "account" }
+nymvpn-link = { path = "link" }
+nym-compact-ecash = { path = "../src/nym/common/nym_offline_compact_ecash" }
+nym-credentials = { path = "../src/nym/common/credentials" }
+nym-credentials-interface = { path = "../src/nym/common/credentials-interface" }
+nym-credential-proxy-requests = { path = "../src/nym/nym-credential-proxy/nym-credential-proxy-requests", default-features = false }
+nym-crypto = { path = "../src/nym/common/crypto", features = ["asymmetric", "libcrux_x25519", "rand"] }
+nym-ecash-time = { path = "../src/nym/common/ecash-time", features = ["expiration"] }
+nym-kkt-ciphersuite = { path = "../src/nym/common/nym-kkt-ciphersuite" }
+nym-lp = { path = "../src/nym/common/nym-lp" }
+nym-lp-data = { path = "../src/nym/common/nym-lp-data" }
+nym-lp-gateway-client = { path = "../src/nym/common/client-libs/nym-lp-gateway-client" }
+nym-registration-common = { path = "../src/nym/common/registration" }
+nym-authenticator-requests = { path = "../src/nym/common/authenticator-requests" }
+nym-smoldvpn = { path = "../src/nym/smoldvpn", default-features = false }
+nym-smol-core = { path = "../src/nym/common/smol-core" }
+nym-wireguard-types = { path = "../src/nym/common/wireguard-types" }
+async-trait = "0.1"
+base64 = "0.22"
+bincode = "1"
+bs58 = "0.5"
+hex = "0.4"
+hickory-proto = { version = "0.26", default-features = false }
+rand = "0.10"
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+time = { version = "0.3", features = ["serde", "parsing", "formatting", "macros"] }
+tokio = { version = "1.47", default-features = false, features = ["rt", "net", "time", "io-util", "macros", "sync"] }
+zeroize = "1"
+
+[patch.crates-io]
+boringtun = { path = "../boringtun" }
+tokio-smoltcp = { path = "../tokio-smoltcp" }
+hyper-util = { path = "../hyper-util" }
+smoltcp = { path = "../smoltcp" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+panic = "abort"
+strip = true

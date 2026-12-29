@@ -1,0 +1,28 @@
+--- x/Cargo.toml
++++ x/Cargo.toml
+@@ -45,11 +45,7 @@
+ 
+ [lib]
+ name = "boringtun"
+-crate-type = [
+-    "staticlib",
+-    "cdylib",
+-    "rlib",
+-]
++crate-type = ["rlib"]
+ path = "src/lib.rs"
+ 
+ [[bench]]
+--- x/src/sleepyinstant/mod.rs
++++ x/src/sleepyinstant/mod.rs
+@@ -13,6 +13,10 @@
+ #[cfg(unix)]
+ use unix as inner;
+ 
++// WASI has one monotonic clock, which std::time::Instant reads.
++#[cfg(target_os = "wasi")]
++use std::time as inner;
++
+ /// A measurement of a monotonically nondecreasing clock.
+ /// Opaque and useful only with [`Duration`].
+ ///

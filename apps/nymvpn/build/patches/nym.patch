@@ -1,0 +1,1039 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index e80436a..41737ea 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -387,7 +387,7 @@ serial_test = "3.5.0"
+ sha2 = "0.10.3"
+ sha3 = "0.10"
+ si-scale = "0.3.0"
+-smoltcp = "0.13.1"  # must match the smoltcp that `tokio-smoltcp` is built against
++smoltcp = "0.14"  # must match the smoltcp that `tokio-smoltcp` is built against
+ snow = "0.9.6"
+ socket2 = "0.6"
+ sphinx-packet = "=0.8.0"
+diff --git a/common/client-libs/nym-lp-gateway-client/Cargo.toml b/common/client-libs/nym-lp-gateway-client/Cargo.toml
+index ad6325d..102146d 100644
+--- a/common/client-libs/nym-lp-gateway-client/Cargo.toml
++++ b/common/client-libs/nym-lp-gateway-client/Cargo.toml
+@@ -30,11 +30,11 @@ nym-registration-common = { workspace = true }
+ nym-topology = { workspace = true }
+ nym-crypto = { workspace = true, features = ["asymmetric"] }
+ 
+-[target."cfg(not(target_arch = \"wasm32\"))".dependencies.tokio]
++[target.'cfg(any(not(target_arch = "wasm32"), target_os = "wasi"))'.dependencies.tokio]
+ workspace = true
+ features = ["time"]
+ 
+-[target."cfg(target_arch = \"wasm32\")".dependencies.wasmtimer]
++[target.'cfg(all(target_arch = "wasm32", not(target_os = "wasi")))'.dependencies.wasmtimer]
+ workspace = true
+ features = ["tokio"]
+ 
+diff --git a/common/client-libs/nym-lp-gateway-client/src/helpers.rs b/common/client-libs/nym-lp-gateway-client/src/helpers.rs
+index 280e14b..205806b 100644
+--- a/common/client-libs/nym-lp-gateway-client/src/helpers.rs
++++ b/common/client-libs/nym-lp-gateway-client/src/helpers.rs
+@@ -7,10 +7,10 @@ use nym_lp_data::packet::frame::LpFrameKind;
+ use nym_lp_data::packet::{ForwardPacketData, LpFrame};
+ use rand::RngExt;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(not(target_arch = "wasm32"), target_os = "wasi"))]
+ use tokio::time::sleep;
+ 
+-#[cfg(target_arch = "wasm32")]
++#[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
+ use wasmtimer::tokio::sleep;
+ 
+ pub(crate) fn convert_forward_data(request: ForwardPacketData) -> Result<LpInput, LpClientError> {
+diff --git a/common/nym-lp/Cargo.toml b/common/nym-lp/Cargo.toml
+index 6a13a7b..4a3125a 100644
+--- a/common/nym-lp/Cargo.toml
++++ b/common/nym-lp/Cargo.toml
+@@ -38,7 +38,7 @@ zeroize = { workspace = true, features = ["zeroize_derive"] }
+ nym-test-utils = { workspace = true, optional = true }
+ 
+ # the TCP and UDP channel impls; wasm has no sockets to give them
+-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
++[target.'cfg(any(not(target_arch = "wasm32"), target_os = "wasi"))'.dependencies]
+ tokio = { workspace = true, features = ["net"] }
+ socket2 = { workspace = true }
+ 
+diff --git a/common/nym-lp/src/transport/traits.rs b/common/nym-lp/src/transport/traits.rs
+index 5150943..0112ee1 100644
+--- a/common/nym-lp/src/transport/traits.rs
++++ b/common/nym-lp/src/transport/traits.rs
+@@ -9,14 +9,14 @@ use nym_lp_data::packet::{EncryptedLpPacket, OuterHeader};
+ use std::net::SocketAddr;
+ 
+ // only the stream helpers below use these, for the socket impls and the mock's
+-#[cfg(any(not(target_arch = "wasm32"), feature = "mock", test))]
++#[cfg(any(not(target_arch = "wasm32"), target_os = "wasi", feature = "mock", test))]
+ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+-#[cfg(any(not(target_arch = "wasm32"), feature = "mock", test))]
++#[cfg(any(not(target_arch = "wasm32"), target_os = "wasi", feature = "mock", test))]
+ use tracing::debug;
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(not(target_arch = "wasm32"), target_os = "wasi"))]
+ use std::net::IpAddr;
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(not(target_arch = "wasm32"), target_os = "wasi"))]
+ use tokio::net::{TcpSocket, TcpStream, UdpSocket};
+ 
+ pub const MAX_TRANSPORT_PACKET_SIZE: usize = 65536; // 64KB max
+@@ -66,7 +66,7 @@ pub trait HandshakeMessage: Sized {
+     fn response_size(&self, expected_kem: KEM) -> Option<usize>;
+ }
+ 
+-#[cfg(any(not(target_arch = "wasm32"), feature = "mock", test))]
++#[cfg(any(not(target_arch = "wasm32"), target_os = "wasi", feature = "mock", test))]
+ pub(super) async fn write_all_and_flush_async_write<W>(
+     writer: &mut W,
+     data: &[u8],
+@@ -81,7 +81,7 @@ where
+     writer.flush().await.map_err(LpTransportError::send_failure)
+ }
+ 
+-#[cfg(any(not(target_arch = "wasm32"), feature = "mock", test))]
++#[cfg(any(not(target_arch = "wasm32"), target_os = "wasi", feature = "mock", test))]
+ pub(super) async fn read_n_bytes_async_read<R>(
+     reader: &mut R,
+     n: usize,
+@@ -178,7 +178,7 @@ pub trait LpTransportChannel: Sized + Send {
+     }
+ }
+ 
+-#[cfg(any(not(target_arch = "wasm32"), feature = "mock", test))]
++#[cfg(any(not(target_arch = "wasm32"), target_os = "wasi", feature = "mock", test))]
+ pub(super) async fn send_serialised_packet_async_write<W>(
+     writer: &mut W,
+     packet: &EncryptedLpPacket,
+@@ -225,7 +225,7 @@ where
+     Ok(())
+ }
+ 
+-#[cfg(any(not(target_arch = "wasm32"), feature = "mock", test))]
++#[cfg(any(not(target_arch = "wasm32"), target_os = "wasi", feature = "mock", test))]
+ pub(super) async fn receive_length_prefixed_bytes_async_read<R>(
+     reader: &mut R,
+ ) -> Result<Vec<u8>, LpTransportError>
+@@ -258,7 +258,7 @@ where
+     Ok(packet_buf)
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(not(target_arch = "wasm32"), target_os = "wasi"))]
+ #[async_trait]
+ impl LpTransportChannel for TcpStream {
+     async fn connect_from(
+@@ -326,7 +326,7 @@ impl LpTransportChannel for TcpStream {
+     }
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(not(target_arch = "wasm32"), target_os = "wasi"))]
+ #[async_trait]
+ impl LpHandshakeChannel for TcpStream {
+     async fn write_all_and_flush(&mut self, data: &[u8]) -> Result<(), LpTransportError> {
+@@ -394,7 +394,7 @@ pub trait LpDatagramChannel: Sized + Send + Sync {
+ /// platform's call: Linux and macOS say yes, Windows says no. Setting it explicitly makes it the
+ /// same everywhere. A platform that refuses (some BSDs have no dual-stack at all) keeps an
+ /// IPv6-only socket.
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(not(target_arch = "wasm32"), target_os = "wasi"))]
+ fn bind_udp(local: SocketAddr) -> std::io::Result<UdpSocket> {
+     let socket = socket2::Socket::new(
+         socket2::Domain::for_address(local),
+@@ -415,7 +415,7 @@ fn bind_udp(local: SocketAddr) -> std::io::Result<UdpSocket> {
+     UdpSocket::from_std(socket.into())
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
++#[cfg(any(not(target_arch = "wasm32"), target_os = "wasi"))]
+ #[async_trait]
+ impl LpDatagramChannel for UdpSocket {
+     async fn bind(local: SocketAddr) -> Result<Self, LpTransportError> {
+diff --git a/common/smol-core/src/lib.rs b/common/smol-core/src/lib.rs
+index 51da647..72624bb 100644
+--- a/common/smol-core/src/lib.rs
++++ b/common/smol-core/src/lib.rs
+@@ -42,4 +42,4 @@ mod stack;
+ pub use device::{ChannelDevice, DEFAULT_MTU};
+ pub use dns::{DnsConfig, DEFAULT_DNS_SERVER, DEFAULT_QUERY_TIMEOUT};
+ pub use error::{Result, SmolCoreError};
+-pub use stack::{Stack, StackConfig, TcpStream, UdpSocket};
++pub use stack::{Stack, StackConfig, TcpStream, UdpSocket, DEFAULT_TCP_BUFFER};
+diff --git a/common/smol-core/src/stack.rs b/common/smol-core/src/stack.rs
+index aab9a8d..00931b2 100644
+--- a/common/smol-core/src/stack.rs
++++ b/common/smol-core/src/stack.rs
+@@ -43,9 +43,13 @@ pub struct StackConfig {
+     pub ipv4: Ipv4Addr,
+     /// Assigned tunnel IPv6 address (accepted; dual-stack deferred).
+     pub ipv6: Option<Ipv6Addr>,
+-    /// Per-socket TCP rx/tx buffer size (bytes); the rx side is the TCP receive
+-    /// window and the dominant throughput lever on a higher-RTT tunnel.
+-    pub tcp_buffer: usize,
++    /// Per-socket TCP receive buffer (bytes): the TCP receive window, the
++    /// dominant throughput lever on a higher-RTT tunnel.
++    pub tcp_rx_buffer: usize,
++    /// Per-socket TCP send buffer (bytes).
++    pub tcp_tx_buffer: usize,
++    /// How far the two may grow for a fast stream (bytes).
++    pub tcp_most_buffers: (usize, usize),
+ }
+ 
+ impl StackConfig {
+@@ -54,7 +58,9 @@ impl StackConfig {
+         Self {
+             ipv4,
+             ipv6: None,
+-            tcp_buffer: DEFAULT_TCP_BUFFER,
++            tcp_rx_buffer: DEFAULT_TCP_BUFFER,
++            tcp_tx_buffer: DEFAULT_TCP_BUFFER,
++            tcp_most_buffers: (DEFAULT_TCP_BUFFER, DEFAULT_TCP_BUFFER),
+         }
+     }
+ 
+@@ -72,7 +78,18 @@ impl StackConfig {
+     /// Set the per-socket TCP buffer size (the TCP window; see [`DEFAULT_TCP_BUFFER`]).
+     #[must_use]
+     pub fn with_tcp_buffer(mut self, tcp_buffer: usize) -> Self {
+-        self.tcp_buffer = tcp_buffer;
++        self.tcp_rx_buffer = tcp_buffer;
++        self.tcp_tx_buffer = tcp_buffer;
++        self.tcp_most_buffers = (tcp_buffer, tcp_buffer);
++        self
++    }
++
++    /// Set the TCP receive and send buffer sizes apart, each as what it starts with and how far it may grow.
++    #[must_use]
++    pub fn with_tcp_buffers(mut self, rx: (usize, usize), tx: (usize, usize)) -> Self {
++        self.tcp_rx_buffer = rx.0;
++        self.tcp_tx_buffer = tx.0;
++        self.tcp_most_buffers = (rx.1, tx.1);
+         self
+     }
+ }
+@@ -103,8 +120,10 @@ impl Stack {
+         // Widen the TCP window beyond tokio-smoltcp's 8 KiB default (the dominant
+         // throughput cap on a higher-RTT tunnel). UDP/raw keep their defaults.
+         net_config.buffer_size = BufferSize {
+-            tcp_rx_size: config.tcp_buffer,
+-            tcp_tx_size: config.tcp_buffer,
++            tcp_rx_size: config.tcp_rx_buffer,
++            tcp_tx_size: config.tcp_tx_buffer,
++            tcp_rx_most: config.tcp_most_buffers.0,
++            tcp_tx_most: config.tcp_most_buffers.1,
+             ..Default::default()
+         };
+ 
+diff --git a/smoldvpn/Cargo.toml b/smoldvpn/Cargo.toml
+index 2a72f74..095d17d 100644
+--- a/smoldvpn/Cargo.toml
++++ b/smoldvpn/Cargo.toml
+@@ -14,14 +14,21 @@ rust-version.workspace = true
+ readme = "README.md"
+ publish = true
+ 
++[features]
++default = ["bridge", "topup"]
++# The QUIC bridge transport of the two-hop entry leg.
++bridge = ["dep:nym-bridges", "dep:quinn", "dep:quinn-proto", "dep:rustls", "dep:rustls-pki-types", "dep:bytes", "tokio-util/codec"]
++# Bandwidth monitoring and top-up, and the tower/hyper connectors it dials with.
++topup = ["dep:bytes", "dep:hyper", "dep:hyper-util", "dep:tower", "dep:http", "dep:pin-project", "dep:nym-http-api-client", "dep:nym-credentials-interface", "dep:nym-wireguard-private-metadata-client", "dep:nym-wireguard-private-metadata-shared", "dep:http-body-util", "dep:serde_json", "dep:nym-bandwidth-controller", "dep:time"]
++
+ [dependencies]
+ nym-smol-core = { workspace = true }
+ tokio = { workspace = true, features = ["rt", "macros", "time", "sync", "io-util", "net"] }
+-tokio-util = { workspace = true, features = ["codec", "rt"] }
++tokio-util = { workspace = true, features = ["rt"] }
+ futures = { workspace = true }
+ tracing = { workspace = true }
+ thiserror.workspace = true
+-bytes = { workspace = true }
++bytes = { workspace = true, optional = true }
+ smoltcp = { workspace = true, features = [
+     "std",
+     "medium-ip",
+@@ -32,40 +39,40 @@ smoltcp = { workspace = true, features = [
+ ] }
+ 
+ # Connector adapters (Phase 5): expose the tunnel to tonic/hyper/reqwest.
+-hyper = { workspace = true, features = ["client", "http1", "http2"] }
+-hyper-util = { workspace = true, features = ["tokio"] }
+-tower = { workspace = true }
+-http = { workspace = true }
+-pin-project = { workspace = true }
++hyper = { workspace = true, features = ["client", "http1", "http2"], optional = true }
++hyper-util = { workspace = true, features = ["tokio"], optional = true }
++tower = { workspace = true, optional = true }
++http = { workspace = true, optional = true }
++pin-project = { workspace = true, optional = true }
+ 
+ # Bandwidth top-up (task 4.9): the gateway `metadata` endpoint client. The
+ # BandwidthCredential is supplied by the caller, keeping the datapath decoupled
+ # from the provisioning facade.
+-nym-http-api-client = { workspace = true }
+-nym-credentials-interface = { workspace = true }
+-nym-wireguard-private-metadata-client = { workspace = true }
+-nym-wireguard-private-metadata-shared = { workspace = true }
++nym-http-api-client = { workspace = true, optional = true }
++nym-credentials-interface = { workspace = true, optional = true }
++nym-wireguard-private-metadata-client = { workspace = true, optional = true }
++nym-wireguard-private-metadata-shared = { workspace = true, optional = true }
+ # In-tunnel metadata client: the top-up HTTP requests are dialled through the
+ # tunnel's own `TunnelConnector` (hyper) rather than the host network, so a
+ # long-lived tunnel tops up without leaking the client's real IP.
+-http-body-util = { workspace = true }
+-serde_json = { workspace = true }
++http-body-util = { workspace = true, optional = true }
++serde_json = { workspace = true, optional = true }
+ # The ready-made credential source adapter over a bandwidth ticket provider (e.g.
+ # the session's controller sender). `nym-bandwidth-controller` is a `common/`
+ # crate, so depending on it here does not invert the session↔datapath direction.
+-nym-bandwidth-controller = { workspace = true }
++nym-bandwidth-controller = { workspace = true, optional = true }
+ nym-crypto = { workspace = true, features = ["asymmetric"] }
+-time = { workspace = true }
++time = { workspace = true, optional = true }
+ zeroize = { workspace = true }
+ 
+ # --- Crate-local deps: deliberately NOT promoted to the workspace dependency
+ # --- table. The userspace WireGuard engine and the QUIC bridge stack live only
+ # --- here, keeping the WG/QUIC dependency surface contained to this crate.
+ boringtun = "0.7.1"
+-quinn = "0.11"
+-quinn-proto = "0.11"
+-rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+-rustls-pki-types = "1"
++quinn = { version = "0.11", optional = true }
++quinn-proto = { version = "0.11", optional = true }
++rustls = { version = "0.23", default-features = false, features = ["ring", "std"], optional = true }
++rustls-pki-types = { version = "1", optional = true }
+ 
+ # The bridge client (cert-pinning verifier, ALPN, dialing, and now BridgeConn's
+ # transport-agnostic connect+framing) is delegated to the canonical
+@@ -73,7 +80,7 @@ rustls-pki-types = "1"
+ # `bridge.rs`. Path dependency while `BridgeConn::into_parts` and the
+ # `nym-bridges-types` usability helpers this crate needs are still
+ # unreleased; switch back to a version/git dependency once they land upstream.
+-nym-bridges = { workspace=true }
++nym-bridges = { workspace = true, optional = true }
+ 
+ 
+ [dev-dependencies]
+diff --git a/smoldvpn/src/config.rs b/smoldvpn/src/config.rs
+index 5f9698f..8f62e2c 100644
+--- a/smoldvpn/src/config.rs
++++ b/smoldvpn/src/config.rs
+@@ -9,7 +9,8 @@
+ //! endpoints and assigned addresses.
+ 
+ use nym_crypto::asymmetric::x25519;
+-use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
++use nym_smol_core::DEFAULT_TCP_BUFFER;
++use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV4};
+ 
+ /// Fixed *client source port* used inside the two-hop inner IPv4/UDP frame — the exit tunnel's
+ /// packets are framed with this as their UDP source port before being encapsulated to the entry
+@@ -109,6 +110,12 @@ pub struct TunnelConfig {
+     pub dns: DnsMode,
+     /// Source port the exit tunnel uses inside the two-hop inner frame.
+     pub exit_client_port: u16,
++    /// Receive and send buffer of each TCP socket of the application stack, in bytes: what each starts with and how far it
++    /// may grow.
++    pub tcp_buffers: ((usize, usize), (usize, usize)),
++    /// Where the exit gateway is asked whether it is there. What goes to it does not start a wait for an answer
++    /// (`Tunnel::owed_since`): asking would then never end.
++    pub asked_at: Option<SocketAddrV4>,
+ }
+ 
+ impl Default for TunnelConfig {
+@@ -117,6 +124,8 @@ impl Default for TunnelConfig {
+             mtu: MtuConfig::default(),
+             dns: DnsMode::default(),
+             exit_client_port: DEFAULT_EXIT_WG_CLIENT_PORT,
++            asked_at: None,
++            tcp_buffers: ((DEFAULT_TCP_BUFFER, DEFAULT_TCP_BUFFER), (DEFAULT_TCP_BUFFER, DEFAULT_TCP_BUFFER)),
+         }
+     }
+ }
+diff --git a/smoldvpn/src/engine.rs b/smoldvpn/src/engine.rs
+index e285e56..b49135b 100644
+--- a/smoldvpn/src/engine.rs
++++ b/smoldvpn/src/engine.rs
+@@ -37,6 +37,8 @@ const SCRATCH_LEN: usize = 65535;
+ pub(crate) struct EngineOutput {
+     /// Decrypted inner IP packets to hand to the smol-core stack.
+     pub to_stack: Vec<Vec<u8>>,
++    /// Two-hop: decrypted entry-hop packets that are not the exit's, for the entry's own stack.
++    pub to_entry_stack: Vec<Vec<u8>>,
+     /// Outer WireGuard packets to send over the active transport.
+     pub to_network: Vec<Vec<u8>>,
+ }
+@@ -254,6 +256,16 @@ impl WgEngine {
+         out
+     }
+ 
++    /// Two-hop: encrypt a packet of the entry hop's own stack.
++    pub(crate) fn encapsulate_entry(&mut self, app: &[u8]) -> EngineOutput {
++        let mut out = EngineOutput::default();
++        let WgEngine { inner, scratch, .. } = self;
++        if let Inner::TwoHop { entry, .. } = inner {
++            out.to_network.extend(encap(entry, scratch, app));
++        }
++        out
++    }
++
+     /// Decrypt one incoming outer WireGuard packet from the transport.
+     pub(crate) fn decapsulate_incoming(&mut self, wg: &[u8]) -> EngineOutput {
+         if !self.saw_inbound {
+@@ -277,15 +289,16 @@ impl WgEngine {
+                 let (carriers, entry_net) = decap(entry, scratch, wg);
+                 out.to_network.extend(entry_net); // entry handshake responses (direct)
+                 for carrier in carriers {
+-                    let Some(parsed) = parse_ipv4_udp(&carrier) else {
+-                        continue;
++                    // The exit's frames come from the exit endpoint (the entry gateway
++                    // NATs the reply back with the exit's address as source). Anything
++                    // else is for the entry hop's own stack.
++                    let parsed = match parse_ipv4_udp(&carrier) {
++                        Some(parsed) if parsed.src == *exit_endpoint => parsed,
++                        _ => {
++                            out.to_entry_stack.push(carrier);
++                            continue;
++                        }
+                     };
+-                    // Defensive: the inbound inner frame must originate from the
+-                    // exit endpoint (the entry gateway NATs the exit's reply back
+-                    // to us with the exit's address as source).
+-                    if parsed.src != *exit_endpoint {
+-                        continue;
+-                    }
+                     // parsed.payload is the exit-gateway WireGuard packet.
+                     let (app_pkts, exit_net) = decap(exit, scratch, &parsed.payload);
+                     out.to_stack.extend(app_pkts);
+@@ -303,6 +316,15 @@ impl WgEngine {
+         out
+     }
+ 
++    /// An empty packet for the entry gateway, which tells it where we send from.
++    pub(crate) fn keepalive(&mut self) -> EngineOutput {
++        let mut out = EngineOutput::default();
++        let WgEngine { inner, scratch, .. } = self;
++        let (Inner::SingleHop { tunn: entry } | Inner::TwoHop { entry, .. }) = inner;
++        out.to_network.extend(encap(entry, scratch, &[]));
++        out
++    }
++
+     /// Timer maintenance (keepalive / handshake / rekey).
+     pub(crate) fn update_timers(&mut self) -> EngineOutput {
+         let mut out = EngineOutput::default();
+diff --git a/smoldvpn/src/lib.rs b/smoldvpn/src/lib.rs
+index 987af56..0fa20f1 100644
+--- a/smoldvpn/src/lib.rs
++++ b/smoldvpn/src/lib.rs
+@@ -27,24 +27,32 @@
+ //! # }
+ //! ```
+ 
++#[cfg(feature = "bridge")]
+ mod bridge;
+ mod config;
++#[cfg(feature = "topup")]
+ mod connectors;
+ mod engine;
+ mod error;
+ mod framing;
++#[cfg(feature = "topup")]
+ mod topup;
+ mod transport;
+ mod tunnel;
+ 
++#[cfg(feature = "bridge")]
+ pub use bridge::{probe as probe_bridge, BridgeParams};
+ pub use config::{DnsMode, MtuConfig, PeerConfig, TunnelConfig, DEFAULT_EXIT_WG_CLIENT_PORT};
++#[cfg(feature = "topup")]
+ pub use connectors::TunnelConnector;
+ pub use error::{DvpnError, Result};
++#[cfg(feature = "topup")]
+ pub use topup::{
+     query_available_bandwidth, topup_bandwidth, BandwidthCredentialSource, BandwidthEvent,
+-    CredentialFuture, ProviderCredentialSource, TopupConfig,
++    CredentialFuture, TopupConfig, TunnelMetadataClient,
+ };
++#[cfg(all(feature = "topup", not(target_arch = "wasm32")))]
++pub use topup::ProviderCredentialSource;
+ pub use transport::SocketProtector;
+ pub use tunnel::{NotEstablished, Tunnel, TunnelBuilder};
+ 
+diff --git a/smoldvpn/src/topup.rs b/smoldvpn/src/topup.rs
+index 56641ac..df1ac77 100644
+--- a/smoldvpn/src/topup.rs
++++ b/smoldvpn/src/topup.rs
+@@ -24,8 +24,12 @@ use std::time::Duration;
+ 
+ use bytes::Bytes;
+ use http_body_util::{BodyExt, Full};
++#[cfg(not(target_arch = "wasm32"))]
+ use nym_bandwidth_controller::BandwidthTicketProvider;
+-use nym_credentials_interface::{BandwidthCredential, TicketType};
++use nym_credentials_interface::BandwidthCredential;
++#[cfg(not(target_arch = "wasm32"))]
++use nym_credentials_interface::TicketType;
++#[cfg(not(target_arch = "wasm32"))]
+ use nym_crypto::asymmetric::ed25519;
+ use nym_http_api_client::Client as MetadataHttpClient;
+ use nym_wireguard_private_metadata_client::WireguardMetadataApiClient;
+@@ -33,6 +37,7 @@ use nym_wireguard_private_metadata_shared::interface::{RequestData, ResponseData
+ use nym_wireguard_private_metadata_shared::{
+     routes, Construct, Extract, Request, Response, Version,
+ };
++#[cfg(not(target_arch = "wasm32"))]
+ use time::OffsetDateTime;
+ use tokio::sync::broadcast;
+ use tokio_util::sync::CancellationToken;
+@@ -60,6 +65,8 @@ pub trait BandwidthCredentialSource: Send + Sync {
+     fn obtain(&self) -> CredentialFuture<'_>;
+ }
+ 
++// Not on wasm: the provider's futures are not `Send` there.
++#[cfg(not(target_arch = "wasm32"))]
+ /// A ready-made [`BandwidthCredentialSource`] backed by any
+ /// [`BandwidthTicketProvider`] (e.g. `nym-sdk-session`'s controller sender).
+ /// Spends one stored ticket of `ticket_type` against `gateway_id` per call.
+@@ -69,6 +76,8 @@ pub struct ProviderCredentialSource {
+     ticket_type: TicketType,
+ }
+ 
++// Not on wasm: the provider's futures are not `Send` there.
++#[cfg(not(target_arch = "wasm32"))]
+ impl ProviderCredentialSource {
+     /// Build a source that spends `ticket_type` tickets for `gateway_id` via `provider`.
+     pub fn new(
+@@ -84,6 +93,8 @@ impl ProviderCredentialSource {
+     }
+ }
+ 
++// Not on wasm: the provider's futures are not `Send` there.
++#[cfg(not(target_arch = "wasm32"))]
+ impl BandwidthCredentialSource for ProviderCredentialSource {
+     fn obtain(&self) -> CredentialFuture<'_> {
+         Box::pin(async move {
+@@ -168,13 +179,14 @@ fn extract_response(resp: &Response) -> Result<ResponseData> {
+ /// tunnel's [`TunnelConnector`], so top-up traffic never leaves via the host
+ /// network. Uses a fresh in-tunnel HTTP/1 connection per request (requests are
+ /// infrequent — one poll interval apart).
+-pub(crate) struct TunnelMetadataClient {
++/// A gateway's `metadata` endpoint, reached through a tunnel connector.
++pub struct TunnelMetadataClient {
+     connector: TunnelConnector,
+     base_url: String,
+ }
+ 
+ impl TunnelMetadataClient {
+-    pub(crate) fn new(connector: TunnelConnector, base_url: String) -> Self {
++    pub fn new(connector: TunnelConnector, base_url: String) -> Self {
+         Self {
+             connector,
+             base_url,
+@@ -245,7 +257,7 @@ impl TunnelMetadataClient {
+     }
+ 
+     /// Query the gateway for currently available bandwidth (bytes), in-tunnel.
+-    pub(crate) async fn available_bandwidth(&self) -> Result<i64> {
++    pub async fn available_bandwidth(&self) -> Result<i64> {
+         let req = build_request(RequestData::AvailableBandwidth)?;
+         let resp = self
+             .post(
+@@ -262,7 +274,7 @@ impl TunnelMetadataClient {
+     }
+ 
+     /// Spend one credential, returning the updated available bandwidth (bytes), in-tunnel.
+-    pub(crate) async fn topup(&self, credential: BandwidthCredential) -> Result<i64> {
++    pub async fn topup(&self, credential: BandwidthCredential) -> Result<i64> {
+         let req = build_request(RequestData::TopUpBandwidth {
+             credential: Box::new(credential),
+         })?;
+diff --git a/smoldvpn/src/transport.rs b/smoldvpn/src/transport.rs
+index 2291a97..c09e50e 100644
+--- a/smoldvpn/src/transport.rs
++++ b/smoldvpn/src/transport.rs
+@@ -14,6 +14,7 @@ use std::sync::Arc;
+ 
+ use tokio::net::UdpSocket;
+ 
++#[cfg(feature = "bridge")]
+ use crate::bridge::{BridgeReceiver, BridgeSender};
+ use crate::error::{DvpnError, Result};
+ 
+@@ -52,6 +53,7 @@ impl std::fmt::Debug for SocketProtector {
+ #[allow(clippy::large_enum_variant)]
+ pub(crate) enum WgSender {
+     Direct(Arc<UdpSocket>),
++    #[cfg(feature = "bridge")]
+     Bridged(BridgeSender),
+ }
+ 
+@@ -63,6 +65,7 @@ pub(crate) enum WgReceiver {
+         /// Reused across recvs so a fresh buffer isn't allocated per packet.
+         buf: Box<[u8]>,
+     },
++    #[cfg(feature = "bridge")]
+     Bridged(BridgeReceiver),
+ }
+ 
+@@ -74,6 +77,7 @@ impl WgSender {
+                 sock.send(packet).await?;
+                 Ok(())
+             }
++            #[cfg(feature = "bridge")]
+             WgSender::Bridged(sender) => sender.send(packet).await,
+         }
+     }
+@@ -83,7 +87,10 @@ impl WgReceiver {
+     /// Whether this is the QUIC bridge transport (whose recv errors are fatal — a closed stream
+     /// cannot recover), as opposed to Direct UDP (whose recv errors are transient).
+     pub(crate) fn is_bridge(&self) -> bool {
+-        matches!(self, WgReceiver::Bridged(_))
++        #[cfg(feature = "bridge")]
++        return matches!(self, WgReceiver::Bridged(_));
++        #[cfg(not(feature = "bridge"))]
++        false
+     }
+ 
+     /// Receive exactly one WireGuard packet.
+@@ -93,6 +100,7 @@ impl WgReceiver {
+                 let n = sock.recv(buf).await?;
+                 Ok(buf[..n].to_vec())
+             }
++            #[cfg(feature = "bridge")]
+             WgReceiver::Bridged(receiver) => receiver.recv().await,
+         }
+     }
+diff --git a/smoldvpn/src/tunnel.rs b/smoldvpn/src/tunnel.rs
+index 8f4eebe..6a6477a 100644
+--- a/smoldvpn/src/tunnel.rs
++++ b/smoldvpn/src/tunnel.rs
+@@ -18,15 +18,20 @@ use futures::channel::mpsc;
+ use futures::StreamExt;
+ use nym_smol_core::{ChannelDevice, DnsConfig, Stack, StackConfig, TcpStream, UdpSocket};
+ 
++#[cfg(feature = "topup")]
+ use crate::connectors::TunnelConnector;
++#[cfg(feature = "topup")]
+ use crate::topup::{
+     event_channel, run_topup, BandwidthCredentialSource, BandwidthEvent, TopupConfig,
+ };
+-use tokio::sync::{broadcast, watch};
++#[cfg(feature = "topup")]
++use tokio::sync::broadcast;
++use tokio::sync::watch;
+ use tokio::task::JoinHandle;
+ use tokio_util::sync::CancellationToken;
+ use tracing::{debug, info, warn};
+ 
++#[cfg(feature = "bridge")]
+ use crate::bridge::{self, BridgeParams};
+ use crate::config::{DnsMode, MtuConfig, PeerConfig, TunnelConfig};
+ use crate::engine::WgEngine;
+@@ -57,6 +62,7 @@ fn build_stack(
+     ipv6: Option<Ipv6Addr>,
+     dns: DnsMode,
+     interface_mtu: usize,
++    tcp_buffers: ((usize, usize), (usize, usize)),
+ ) -> (Stack, StackChannels) {
+     // stack_out: stack -> datapath (app IP packets to encrypt)
+     // stack_in:  datapath -> stack (decrypted IP packets)
+@@ -65,7 +71,7 @@ fn build_stack(
+ 
+     // The device is the single source of truth for the interface MTU.
+     let device = ChannelDevice::new(stack_in_rx, stack_out_tx, Some(interface_mtu));
+-    let mut stack_config = StackConfig::new(assigned);
++    let mut stack_config = StackConfig::new(assigned).with_tcp_buffers(tcp_buffers.0, tcp_buffers.1);
+     if let Some(v6) = ipv6 {
+         stack_config = stack_config.with_ipv6(v6);
+     }
+@@ -85,12 +91,14 @@ enum TransportChoice {
+     /// Real UDP datagrams to the entry gateway.
+     Direct,
+     /// Bridge connection wrapping the two-hop entry leg.
++    #[cfg(feature = "bridge")]
+     Bridged(BridgeParams),
+ }
+ 
+ /// Bandwidth monitoring/top-up settings for the tunnel: the endpoint + thresholds to poll, and an
+ /// optional credential source. With a source, the tunnel tops up automatically; without one it only
+ /// emits [`BandwidthEvent`]s so the caller can react.
++#[cfg(feature = "topup")]
+ struct TopupSpec {
+     config: TopupConfig,
+     source: Option<Arc<dyn BandwidthCredentialSource>>,
+@@ -104,6 +112,7 @@ pub struct TunnelBuilder {
+     transport: TransportChoice,
+     protector: Option<SocketProtector>,
+     cancel: Option<CancellationToken>,
++    #[cfg(feature = "topup")]
+     topup: Option<TopupSpec>,
+ }
+ 
+@@ -117,6 +126,7 @@ impl TunnelBuilder {
+             transport: TransportChoice::Direct,
+             protector: None,
+             cancel: None,
++            #[cfg(feature = "topup")]
+             topup: None,
+         }
+     }
+@@ -130,6 +140,7 @@ impl TunnelBuilder {
+             transport: TransportChoice::Direct,
+             protector: None,
+             cancel: None,
++            #[cfg(feature = "topup")]
+             topup: None,
+         }
+     }
+@@ -141,6 +152,7 @@ impl TunnelBuilder {
+     }
+ 
+     /// Route the WireGuard data plane over a QUIC bridge (two-hop only).
++    #[cfg(feature = "bridge")]
+     pub fn quic_bridge(mut self, params: BridgeParams) -> Self {
+         self.transport = TransportChoice::Bridged(params);
+         self
+@@ -162,6 +174,7 @@ impl TunnelBuilder {
+     /// endpoint **through the tunnel** and spend stored tickets (via `source`)
+     /// before the registered bandwidth is exhausted. Also emits
+     /// [`BandwidthEvent`]s (see [`Tunnel::bandwidth_events`]). Stops with the tunnel.
++    #[cfg(feature = "topup")]
+     pub fn bandwidth_topup(
+         mut self,
+         config: TopupConfig,
+@@ -178,6 +191,7 @@ impl TunnelBuilder {
+     /// endpoint through the tunnel and emit [`BandwidthEvent`]s (see
+     /// [`Tunnel::bandwidth_events`]) so the caller can react (e.g. prompt the user
+     /// to buy more ticketbooks). No tickets are ever spent.
++    #[cfg(feature = "topup")]
+     pub fn bandwidth_monitor(mut self, config: TopupConfig) -> Self {
+         self.topup = Some(TopupSpec {
+             config,
+@@ -224,6 +238,7 @@ pub struct Tunnel {
+     stack: SharedStack,
+     cancel: CancellationToken,
+     task: Option<JoinHandle<()>>,
++    #[cfg(feature = "topup")]
+     topup_task: Option<JoinHandle<()>>,
+     // Parameters needed to rebuild the stack on a runtime MTU change.
+     assigned: Ipv4Addr,
+@@ -237,9 +252,13 @@ pub struct Tunnel {
+     // channels referring to different stacks.
+     swap_lock: std::sync::Mutex<()>,
+     // Broadcasts bandwidth monitor/top-up events to subscribers.
++    #[cfg(feature = "topup")]
+     events_tx: broadcast::Sender<BandwidthEvent>,
+     // Per-hop establishment state published by the datapath (entry, exit).
+     established_rx: watch::Receiver<(bool, Option<bool>)>,
++    tcp_buffers: ((usize, usize), (usize, usize)),
++    entry_stack: Option<SharedStack>,
++    owed_rx: watch::Receiver<Option<tokio::time::Instant>>,
+ }
+ 
+ impl Tunnel {
+@@ -248,6 +267,7 @@ impl Tunnel {
+         let two_hop = builder.exit.is_some();
+ 
+         // QUIC bridging only fronts the two-hop entry leg.
++        #[cfg(feature = "bridge")]
+         if matches!(builder.transport, TransportChoice::Bridged(_)) && !two_hop {
+             return Err(DvpnError::QuicRequiresTwoHop);
+         }
+@@ -274,7 +294,23 @@ impl Tunnel {
+ 
+         // Build the initial stack + its datapath channels.
+         let (stack, (stack_out_rx, stack_in_tx)) =
+-            build_stack(assigned, ipv6, builder.config.dns, interface_mtu);
++            build_stack(assigned, ipv6, builder.config.dns, interface_mtu, builder.config.tcp_buffers);
++
++        // Two-hop: a small stack in the entry's address space, for the entry gateway's metadata.
++        let (entry_stack, entry_channels) = match builder.exit {
++            Some(_) => {
++                let (stack, channels) = build_stack(
++                    builder.entry.assigned_ipv4,
++                    None,
++                    DnsMode::Disabled,
++                    builder.config.mtu.entry,
++                    ((ENTRY_TCP_BUFFER, ENTRY_TCP_BUFFER), (ENTRY_TCP_BUFFER, ENTRY_TCP_BUFFER)),
++                );
++                (Some(Arc::new(RwLock::new(Arc::new(stack)))), Some(channels))
++            }
++            None => (None, None),
++        };
++        let (owed_tx, owed_rx) = watch::channel(None);
+ 
+         // Control channel to hand the datapath a rebuilt stack's channels on a
+         // runtime MTU change (the WireGuard engine/session is preserved).
+@@ -298,6 +334,7 @@ impl Tunnel {
+             TransportChoice::Direct => {
+                 direct_transport(builder.entry.endpoint, builder.protector.as_ref()).await?
+             }
++            #[cfg(feature = "bridge")]
+             TransportChoice::Bridged(params) => {
+                 let (s, r) = bridge::connect(params, &cancel).await?;
+                 (WgSender::Bridged(s), WgReceiver::Bridged(r))
+@@ -306,7 +343,7 @@ impl Tunnel {
+ 
+         info!(
+             two_hop,
+-            bridge = matches!(builder.transport, TransportChoice::Bridged(_)),
++            bridge = !matches!(builder.transport, TransportChoice::Direct),
+             assigned = %assigned,
+             mtu = interface_mtu,
+             entry_endpoint = %builder.entry.endpoint,
+@@ -325,16 +362,21 @@ impl Tunnel {
+             (stack_out_rx, stack_in_tx),
+             swap_rx,
+             established_tx,
++            entry_channels,
++            owed_tx,
++            (builder.entry.endpoint, builder.protector.clone(), builder.config.asked_at),
+             cancel.clone(),
+         ));
+ 
+         let shared_stack: SharedStack = Arc::new(RwLock::new(Arc::new(stack)));
+ 
+         // Bandwidth events are always available (empty until a monitor/top-up runs).
++        #[cfg(feature = "topup")]
+         let events_tx = event_channel();
+ 
+         // Optional background bandwidth monitor/top-up task, dialling the metadata
+         // endpoint through this tunnel's connector.
++        #[cfg(feature = "topup")]
+         let topup_task = builder.topup.map(|spec| {
+             let connector = TunnelConnector::new(shared_stack.clone());
+             tokio::spawn(run_topup(
+@@ -350,6 +392,7 @@ impl Tunnel {
+             stack: shared_stack,
+             cancel,
+             task: Some(task),
++            #[cfg(feature = "topup")]
+             topup_task,
+             assigned,
+             ipv6,
+@@ -358,11 +401,31 @@ impl Tunnel {
+             mtu: RwLock::new(builder.config.mtu),
+             swap_tx,
+             swap_lock: std::sync::Mutex::new(()),
++            #[cfg(feature = "topup")]
+             events_tx,
+             established_rx,
++            tcp_buffers: builder.config.tcp_buffers,
++            entry_stack,
++            owed_rx,
+         })
+     }
+ 
++    /// Two-hop: a connector into the entry hop's own address space (its gateway's metadata).
++    #[cfg(feature = "topup")]
++    pub fn entry_connector(&self) -> Option<TunnelConnector> {
++        self.entry_stack.clone().map(TunnelConnector::new)
++    }
++
++    /// Two-hop: the stack in the entry hop's own address space.
++    pub fn entry_stack(&self) -> Option<Arc<Stack>> {
++        self.entry_stack.as_ref().map(|stack| stack.read().expect("stack lock poisoned").clone())
++    }
++
++    /// Since when a packet has been waiting for one back through the tunnel, whatever it is.
++    pub fn owed_since(&self) -> Option<tokio::time::Instant> {
++        *self.owed_rx.borrow()
++    }
++
+     /// Wait until every WireGuard session this tunnel needs (entry, plus exit
+     /// for two-hop) has established, bounded by `timeout`.
+     ///
+@@ -405,7 +468,8 @@ impl Tunnel {
+     /// the interface MTU at construction.)
+     pub fn set_mtu(&self, mtu: MtuConfig) -> Result<()> {
+         let interface_mtu = if self.two_hop { mtu.exit } else { mtu.entry };
+-        let (stack, channels) = build_stack(self.assigned, self.ipv6, self.dns, interface_mtu);
++        let (stack, channels) =
++            build_stack(self.assigned, self.ipv6, self.dns, interface_mtu, self.tcp_buffers);
+         // Serialise the whole swap so two concurrent calls can't interleave their channel-send and
+         // stack-publish steps and leave `self.stack` and the datapath's channels out of sync.
+         let _swap = self.swap_lock.lock().expect("swap lock poisoned");
+@@ -424,6 +488,7 @@ impl Tunnel {
+     /// Subscribe to [`BandwidthEvent`]s from the monitor/top-up task. Works whether the tunnel was
+     /// built with `bandwidth_topup` (auto top-up) or `bandwidth_monitor` (events only); with
+     /// neither, no events are ever emitted.
++    #[cfg(feature = "topup")]
+     pub fn bandwidth_events(&self) -> broadcast::Receiver<BandwidthEvent> {
+         self.events_tx.subscribe()
+     }
+@@ -456,6 +521,7 @@ impl Tunnel {
+ 
+     /// A `tower` connector that dials through this tunnel, for `tonic`/`hyper`.
+     /// It tracks stack swaps, so it keeps working across a runtime MTU change.
++    #[cfg(feature = "topup")]
+     pub fn connector(&self) -> TunnelConnector {
+         TunnelConnector::new(self.stack.clone())
+     }
+@@ -469,6 +535,7 @@ impl Tunnel {
+     pub async fn shutdown(mut self) {
+         self.cancel.cancel();
+         stop_task(self.task.take()).await;
++        #[cfg(feature = "topup")]
+         stop_task(self.topup_task.take()).await;
+         info!("dVPN tunnel shut down");
+     }
+@@ -513,9 +580,16 @@ async fn datapath(
+     stack_channels: StackChannels,
+     mut swap_rx: mpsc::UnboundedReceiver<StackChannels>,
+     established_tx: watch::Sender<(bool, Option<bool>)>,
++    entry_channels: Option<StackChannels>,
++    owed_tx: watch::Sender<Option<tokio::time::Instant>>,
++    (endpoint, protector, asked_at): (SocketAddr, Option<SocketProtector>, Option<SocketAddrV4>),
+     cancel: CancellationToken,
+ ) {
+     let (mut stack_out_rx, mut stack_in_tx) = stack_channels;
++    let (mut entry_out_rx, entry_in_tx) = match entry_channels {
++        Some((out, into)) => (Some(out), Some(into)),
++        None => (None, None),
++    };
+     // Kick the initial handshake(s).
+     let init = engine.initiate_handshakes();
+     for pkt in init.to_network {
+@@ -526,8 +600,19 @@ async fn datapath(
+ 
+     let mut ticker = tokio::time::interval(TIMER_INTERVAL);
+     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
++    let mut broken = false;
+ 
+     loop {
++        if broken && !receiver.is_bridge() {
++            // A new socket in place of the one that failed. WireGuard knows its peer by key, not by address, so the
++            // sessions and every stream in them go on over it, once the gateway has had a packet from there. Back off
++            // briefly so a network that is gone doesn't busy-loop the CPU.
++            tokio::time::sleep(TRANSPORT_ERROR_BACKOFF).await;
++            if let Ok(transport) = direct_transport(endpoint, protector.as_ref()).await {
++                (sender, receiver) = transport;
++                broken = !send_all(&mut sender, engine.keepalive().to_network).await;
++            }
++        }
+         tokio::select! {
+             // `biased`: check the swap and cancel branches before the data branches. This is what
+             // makes a runtime MTU change safe: when `set_mtu` sends new channels and then drops the
+@@ -561,13 +646,19 @@ async fn datapath(
+             maybe_app = stack_out_rx.next() => {
+                 match maybe_app {
+                     Some(app) => {
++                        note_owed(&owed_tx, &app, asked_at);
+                         let out = engine.encapsulate_app(&app);
+-                        send_all(&mut sender, out.to_network).await;
++                        broken |= !send_all(&mut sender, out.to_network).await;
+                     }
+                     None => break, // stack gone
+                 }
+             }
+ 
++            Some(app) = next_of(&mut entry_out_rx) => {
++                let out = engine.encapsulate_entry(&app);
++                broken |= !send_all(&mut sender, out.to_network).await;
++            }
++
+             incoming = receiver.recv() => {
+                 match incoming {
+                     Ok(wg) => {
+@@ -579,13 +670,22 @@ async fn datapath(
+                             if changed { *v = est; }
+                             changed
+                         });
++                        // What the entry gateway says for itself is no sign of life from the exit.
++                        if !out.to_stack.is_empty() {
++                            owed_tx.send_replace(None);
++                        }
++                        if let Some(entry_in_tx) = &entry_in_tx {
++                            for pkt in out.to_entry_stack {
++                                let _ = entry_in_tx.unbounded_send(pkt);
++                            }
++                        }
+                         for pkt in out.to_stack {
+                             if stack_in_tx.unbounded_send(pkt).is_err() {
+                                 debug!("stack channel closed");
+                                 return;
+                             }
+                         }
+-                        send_all(&mut sender, out.to_network).await;
++                        broken |= !send_all(&mut sender, out.to_network).await;
+                     }
+                     Err(e) => {
+                         if receiver.is_bridge() {
+@@ -594,26 +694,60 @@ async fn datapath(
+                             warn!("bridge transport failed, stopping datapath: {e}");
+                             break;
+                         }
+-                        // Direct UDP: transient. Back off briefly so a persistently failing socket
+-                        // doesn't busy-loop the CPU.
+-                        debug!("transport recv error (transient): {e}");
+-                        tokio::time::sleep(TRANSPORT_ERROR_BACKOFF).await;
++                        debug!("transport recv error: {e}");
++                        broken = true;
+                     }
+                 }
+             }
+ 
+             _ = ticker.tick() => {
+                 let out = engine.update_timers();
+-                send_all(&mut sender, out.to_network).await;
++                broken |= !send_all(&mut sender, out.to_network).await;
+             }
+         }
+     }
+ }
+ 
+-async fn send_all(sender: &mut WgSender, packets: Vec<Vec<u8>>) {
++/// TCP buffers of the entry hop's stack: it carries only small requests.
++const ENTRY_TCP_BUFFER: usize = 16 * 1024;
++
++async fn next_of(channel: &mut Option<mpsc::UnboundedReceiver<Vec<u8>>>) -> Option<Vec<u8>> {
++    match channel {
++        Some(channel) => channel.next().await,
++        None => std::future::pending().await,
++    }
++}
++
++/// Starts the wait for an answer, if none is waited for.
++fn note_owed(owed: &watch::Sender<Option<tokio::time::Instant>>, packet: &[u8], asked_at: Option<SocketAddrV4>) {
++    if owed.borrow().is_none() && counts(packet, asked_at) {
++        owed.send_replace(Some(tokio::time::Instant::now()));
++    }
++}
++
++/// Whether silence after this IPv4 packet is worth looking into. An acknowledgement counts: a download that stops leaves nothing
++/// else. What goes to `asked_at` does not.
++fn counts(packet: &[u8], asked_at: Option<SocketAddrV4>) -> bool {
++    use smoltcp::wire::{IpProtocol, Ipv4Packet, TcpPacket};
++    let Ok(ip) = Ipv4Packet::new_checked(packet) else {
++        return false;
++    };
++    match ip.next_header() {
++        IpProtocol::Udp => true,
++        IpProtocol::Tcp => TcpPacket::new_checked(ip.payload())
++            .is_ok_and(|tcp| !tcp.rst() && Some(SocketAddrV4::new(ip.dst_addr(), tcp.dst_port())) != asked_at),
++        _ => false,
++    }
++}
++
++/// Whether the transport took them all.
++async fn send_all(sender: &mut WgSender, packets: Vec<Vec<u8>>) -> bool {
++    let mut sent = true;
+     for pkt in packets {
+         if let Err(e) = sender.send(&pkt).await {
+-            warn!("transport send error: {e}");
++            debug!("transport send error: {e}");
++            sent = false;
+         }
+     }
++    sent
+ }

@@ -1,0 +1,26 @@
+{
+  "id": "nymvpn",
+  "name": "NymVPN",
+  "port": 8912,
+  "eth": "nymvpn.orivonstack.eth",
+  "hint": {
+    "tier": 2,
+    "name": "NymVPN",
+    "text": "NymVPN adds a two-hop Nym tunnel to Orivon. It needs Orivon's sockets."
+  },
+
+  "upstream": {
+    "repo": "https://github.com/nymtech/nym.git",
+    "ref": "ee8d1e0207ee09e1206612e275d01d389f4828bc",
+    "licence": "Apache-2.0",
+    "library": true
+  },
+
+  "build": {
+    "command": "node {recipe}/build/build.mjs",
+    "output": "orivon-dist"
+  },
+
+  "manifest": "orivon.json",
+  "icon": "orivon-dist/assets/icon.svg"
+}

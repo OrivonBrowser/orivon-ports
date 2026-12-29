@@ -1,0 +1,20 @@
+{
+  "read": "2026-12-29",
+  "plans": [
+    {
+      "id": "ymf0vkw67jck0ig",
+      "months": 1,
+      "usdCents": 800
+    },
+    {
+      "id": "kwxf39nnr9a9gue",
+      "months": 12,
+      "usdCents": 4800
+    },
+    {
+      "id": "on2mqjswoj914qw",
+      "months": 24,
+      "usdCents": 7200
+    }
+  ]
+}

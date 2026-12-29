@@ -1,0 +1,36 @@
+[package]
+name = "nymvpn-link"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+nym-authenticator-requests = { workspace = true }
+nym-credentials-interface = { workspace = true }
+nym-crypto = { workspace = true }
+nym-kkt-ciphersuite = { workspace = true }
+nym-lp = { workspace = true }
+nym-lp-data = { workspace = true }
+nym-lp-gateway-client = { workspace = true }
+nym-registration-common = { workspace = true }
+nym-smol-core = { workspace = true }
+nym-smoldvpn = { workspace = true, features = ["topup"] }
+nym-wireguard-types = { workspace = true }
+async-trait = { workspace = true }
+base64 = { workspace = true }
+hex = { workspace = true }
+hickory-proto = { workspace = true }
+rand = { workspace = true }
+semver = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+
+# The tests run stand-in gateways: WireGuard, a network stack behind it, DNS and the metadata endpoint.
+[dev-dependencies]
+boringtun = "0.7.1"
+futures = "0.3"
+nym-wireguard-private-metadata-shared = { path = "../../src/nym/common/wireguard-private-metadata/shared" }
+smoltcp = { version = "0.14", default-features = false, features = ["std", "medium-ip", "proto-ipv4", "socket-udp", "socket-tcp"] }
