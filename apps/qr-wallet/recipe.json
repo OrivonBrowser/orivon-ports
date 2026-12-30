@@ -1,0 +1,15 @@
+{
+  "id": "qr-wallet",
+  "name": "QR Wallet",
+  "port": 8906,
+  "eth": "qrwallet.orivonstack.eth",
+  "hint": {
+    "tier": 2,
+    "name": "QR Wallet",
+    "text": "Inside Orivon, QR Wallet is an Account of your Orivon wallet whose keys stay on a device that you talk to only through QR codes."
+  },
+
+  "site": "site",
+
+  "manifest": "orivon.json"
+}

@@ -1,0 +1,43 @@
+{
+  "orivonApiVersion": 0,
+  "id": "eth.orivonstack.qrwallet",
+  "name": "QR Wallet",
+  "version": "0.1.4",
+  "domain": "qrwallet.orivonstack.eth",
+  "entry": "index.html",
+  "capabilities": {},
+  "integrations": [
+    {
+      "type": "account",
+      "id": "qr-wallet",
+      "name": "QR Wallet",
+      "hosting": "page",
+      "entry": "host.html",
+      "panel": "panel.html",
+      "icon": "icon.svg",
+      "capabilities": { "media": { "camera": true } },
+      "descriptors": [
+        {
+          "algorithm": { "mode": "hd-wallet", "scheme": "secp256k1-ecdsa", "capabilities": ["sign", "sign-many"] },
+          "key": {
+            "keyList": [
+              "m/44'/60'/0'/0/{0-*}",
+              "m/44'/60'/0'/{0-*}",
+              "m/84'/{0-1}'/0'/{0-1}/{0-*}",
+              "m/49'/{0-1}'/0'/{0-1}/{0-*}",
+              "m/44'/{0-1}'/0'/{0-1}/{0-*}",
+              "m/86'/{0-1}'/0'/{0-1}/{0-*}"
+            ],
+            "held": "device"
+          },
+          "context": { "maxPayloadSize": 12288 }
+        },
+        {
+          "algorithm": { "mode": "hd-wallet", "scheme": "secp256k1-schnorr", "capabilities": ["sign"] },
+          "key": { "keyList": ["m/86'/{0-1}'/0'/{0-1}/{0-*}"], "held": "device" },
+          "context": { "maxPayloadSize": 12288 }
+        }
+      ]
+    }
+  ]
+}

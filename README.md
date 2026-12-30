@@ -171,4 +171,4 @@ rather than leaving it implied.
 
 ## Licence
 
-AGPL-3.0-only, the same as the Orivon shell. See [`LICENSE`](LICENSE).
+AGPL-3.0-only. See [`LICENSE`](LICENSE). An app whose folder holds a `LICENSE` of its own is under that one instead.
