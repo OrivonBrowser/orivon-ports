@@ -1,0 +1,32 @@
+{
+  "name": "qr-wallet-vendor",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The libraries the QR Wallet vendors into site/vendor/, at exact versions. tools/vendor.mjs builds them; nothing here runs in the page.",
+  "dependencies": {
+    "@keystonehq/bc-ur-registry": "0.7.1",
+    "@keystonehq/bc-ur-registry-btc": "0.1.1",
+    "@keystonehq/bc-ur-registry-eth": "0.23.2",
+    "@ngraveio/bc-ur": "1.1.13",
+    "@noble/curves": "1.9.1",
+    "@noble/hashes": "1.8.0",
+    "@scure/base": "1.2.6",
+    "@scure/bip32": "1.7.0",
+    "@scure/btc-signer": "1.8.1",
+    "buffer": "6.0.3",
+    "qrcode-generator": "2.0.4",
+    "uuid": "8.3.2",
+    "viem": "2.56.8",
+    "zxing-wasm": "3.1.7"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  },
+  "overrides": {
+    "buffer": "6.0.3",
+    "@keystonehq/bc-ur-registry-btc": {
+      "@keystonehq/bc-ur-registry": "0.7.1"
+    }
+  }
+}

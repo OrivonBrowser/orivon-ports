@@ -8,6 +8,7 @@
 import { readFile } from 'node:fs/promises'
 import { relative } from 'node:path'
 import { report, REPO_ROOT, walk } from './lib.ts'
+import { vendoredFiles } from './vendored-files.ts'
 
 export const LEADING_LIMIT = 25
 
@@ -30,8 +31,9 @@ export function leadingCommentLines (source: string): number {
 }
 
 const problems: string[] = []
+const vendored = await vendoredFiles(REPO_ROOT)
 for (const file of await walk(REPO_ROOT, CODE)) {
-  if (TEST.test(file)) continue
+  if (TEST.test(file) || vendored.has(file)) continue
   const source = await readFile(file, 'utf8')
   if (PRAGMA.test(source)) continue
   const run = leadingCommentLines(source)

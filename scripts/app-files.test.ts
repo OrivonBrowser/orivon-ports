@@ -34,6 +34,25 @@ describe('isAllowedAppFile', () => {
     expect(isAllowedAppFile('apps/x/site/PROTOCOL.md', [])).toBe(false)
   })
 
+  it('allows the QR Wallet\'s vendored libraries, their licence texts and the tool that builds them, by name, in that app only', () => {
+    for (const path of [
+      'apps/qr-wallet/site/vendor/ur.js', 'apps/qr-wallet/site/vendor/ur.LICENSE', 'apps/qr-wallet/site/vendor/zxing_reader.LICENSE', 'apps/qr-wallet/site/vendor/zxing_reader.wasm',
+      'apps/qr-wallet/site/vendor/SOURCES.json', 'apps/qr-wallet/tools/vendor.mjs', 'apps/qr-wallet/tools/vendor-build.mjs', 'apps/qr-wallet/tools/package.json',
+      'apps/qr-wallet/tools/package-lock.json', 'apps/qr-wallet/tools/entries/ur.js', 'apps/qr-wallet/tools/shims/bs58check.js', 'apps/qr-wallet/tools/licences/zxing-cpp.LICENSE',
+      'apps/qr-wallet/test/support/browser.ts', 'apps/qr-wallet/LICENSE'
+    ]) {
+      expect(isAllowedAppFile(path, ['apps/qr-wallet/site']), path).toBe(true)
+    }
+    for (const path of [
+      'apps/qr-wallet/site/vendor/other.wasm', 'apps/qr-wallet/site/vendor/other.LICENSE', 'apps/qr-wallet/site/vendor/nested/SOURCES.json', 'apps/qr-wallet/site/SOURCES.json',
+      'apps/qr-wallet/site/zxing_reader.wasm', 'apps/qr-wallet/tools/other.json', 'apps/qr-wallet/tools/nested/vendor.mjs', 'apps/qr-wallet/tools/entries/nested/ur.js',
+      'apps/qr-wallet/tools/entries/ur.ts', 'apps/qr-wallet/tools/licences/other.LICENSE', 'apps/qr-wallet/tools/node_modules/x/index.js', 'apps/qr-wallet/test/support/nested/browser.ts',
+      'apps/x/site/vendor/SOURCES.json', 'apps/x/site/vendor/zxing_reader.wasm', 'apps/x/tools/vendor.mjs', 'apps/x/tools/package.json', 'apps/x/test/support/browser.ts'
+    ]) {
+      expect(isAllowedAppFile(path, []), path).toBe(false)
+    }
+  })
+
   it('allows Orivon ID\'s fonts and their licence, flat, in that app\'s site only', () => {
     expect(isAllowedAppFile('apps/id/site/fonts/inter-normal-100-900.woff2', [])).toBe(true)
     expect(isAllowedAppFile('apps/id/site/fonts/jetbrains-mono-normal-100-800.woff2', [])).toBe(true)

@@ -98,6 +98,20 @@ const ID_FONTS = /^apps\/id\/site\/fonts\/(?:inter-normal-100-900\.woff2|jetbrai
 const ID_PROTOCOL = /^apps\/id\/site\/PROTOCOL\.md$/
 
 /**
+ * The QR Wallet signs with libraries it does not write: UR text and Bytewords, the QR signers' message types, PSBTs, curves, QR drawing and
+ * reading. `tools/vendor.mjs` bundles them from exact versions pinned in `tools/package.json` and its lockfile into unminified ES modules in
+ * `site/vendor/` (the `.js` files are SITE_FILE's), with the WebAssembly reader copied as it is, a licence text beside each output and
+ * `SOURCES.json` naming every package and the sha256 of every output; `vendor.mjs --check` rebuilds them and fails on a byte of difference.
+ * The tool is plain Node (`.mjs`), its entries and shims are the few lines of glue each bundle starts from, and the licence text of the C++
+ * reader sits beside them. Exactly these names, flat, that app only. The support files, and the software Keystone's (`test/soft-keystone/`), are test code that is not itself a test file.
+ * `LICENSE` is the app's own, BUSL-1.1.
+ */
+const QR_WALLET_VENDOR = /^apps\/qr-wallet\/site\/vendor\/(?:(?:ur|bitcoin|eth-digest|qr-draw|qr-read|zxing_reader)\.LICENSE|SOURCES\.json|zxing_reader\.wasm)$/
+const QR_WALLET_TOOLS = /^apps\/qr-wallet\/tools\/(?:[a-z0-9-]+\.mjs|package\.json|package-lock\.json|(?:entries|shims)\/[a-z0-9-]+\.js|licences\/zxing-cpp\.LICENSE)$/
+const QR_WALLET_TEST_SUPPORT = /^apps\/qr-wallet\/test\/(?:support|soft-keystone)\/[a-z0-9-]+\.ts$/
+const QR_WALLET_LICENCE = /^apps\/qr-wallet\/LICENSE$/
+
+/**
  * An app written here on an upstream library (`upstream.library`, TorSocks on
  * Arti) has three directories of its own beside the recipe:
  *
@@ -163,6 +177,7 @@ export function declaredSites (recipes: readonly Recipe[]): string[] {
 export function isAllowedAppFile (path: string, sites: readonly string[]): boolean {
   if (PORT_FILES.some((pattern) => pattern.test(path)) || LAUNCHER_FILE.test(path) || SITE_TEST_FILE.test(path)) return true
   if (DIRECTORY_ICON.test(path) || VERIFICATION_HELPER.test(path) || TEST_SUPPORT.test(path) || ID_TEST_SUPPORT.test(path) || ID_PROTOCOL.test(path) || ID_SHOTS.test(path) || ID_FONTS.test(path) || BITSOCIAL_PLAIN_BROWSER.test(path)) return true
+  if (QR_WALLET_VENDOR.test(path) || QR_WALLET_TOOLS.test(path) || QR_WALLET_TEST_SUPPORT.test(path) || QR_WALLET_LICENCE.test(path)) return true
   if (PAGE_FILE.test(path) || DAEMON_FILE.test(path) || BUILD_MODULE.test(path) || WIKI_FILE.test(path) || RELAY_FILE.test(path) || NODE_FILE.test(path) || NODE_TEST_SUPPORT.test(path) || NODE_PACKAGE_LICENCE.test(path) || NYMVPN_FILE.test(path)) return true
   return SITE_FILE.test(path) && sites.some((site) => path.startsWith(`${site.replace(/\/+$/, '')}/`))
 }
