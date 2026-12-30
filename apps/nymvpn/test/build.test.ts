@@ -106,7 +106,7 @@ describe('the sources', () => {
 })
 
 describe('the served tree', () => {
-  it('bundles the three scripts and copies the pages the manifest names', async () => {
+  it('bundles the two scripts and copies the pages the manifest names', async () => {
     // Inside the repository, as jco's output is inside the clone: the bundle names no other place.
     await mkdir(join(ROOT, 'out'), { recursive: true })
     const programDir = await mkdtemp(join(ROOT, 'out', 'nymvpn-test-'))
@@ -117,7 +117,7 @@ describe('the served tree', () => {
     expect((await bundledPackages(inputs)).map((found) => found.name)).toContain('orivon-shim')
     const manifest = json('orivon.json')
     const [tunnel] = manifest.integrations
-    for (const file of [manifest.entry, manifest.package.gui, tunnel.entry, tunnel.icon, 'host.js', 'gui.js', 'site.js', 'styles.css', 'LICENSE.txt']) {
+    for (const file of [manifest.entry, manifest.package.gui, tunnel.entry, tunnel.icon, 'host.js', 'gui.js', 'styles.css', 'LICENSE.txt']) {
       expect(existsSync(join(out, file)), file).toBe(true)
     }
     expect(readFileSync(join(out, 'LICENSE.txt'), 'utf8')).toMatch(/^\s*GNU GENERAL PUBLIC LICENSE\s+Version 3, 29 June 2007/)

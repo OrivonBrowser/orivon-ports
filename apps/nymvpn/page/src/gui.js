@@ -1,11 +1,8 @@
 // The settings page. It holds nothing secret: the passphrase is read from its box, sent once, and the box is emptied.
 
-import config from '../../referral.json' with { type: 'json' }
-import { bindCodes } from './codes.js'
 import { countryName, countryOptions, screenOf, shortAccount, tidyPassphrase, timeLeftWords, trafficWords, usageWords, workingTitle, workingWords } from './gui-view.js'
 import { createKept } from './kept.js'
-import { bindPlan } from './plan.js'
-import { bindReferral, freeCodeOf, referralCode } from './referral.js'
+import { bindPaying } from './paying.js'
 import { CHANNEL } from './service.js'
 import { bindWords } from './words.js'
 
@@ -13,7 +10,7 @@ const VIEW_WAIT_MS = 8_000
 const SLOW_WAIT_MS = 130_000
 const RETELL_MS = 10_000
 
-const SECTIONS = ['loading', 'silent', 'signed-out', 'no-subscription', 'working', 'ready', 'connected', 'failed']
+const SECTIONS = ['loading', 'silent', 'working', 'ready', 'connected', 'failed']
 
 const PROBLEMS = {
   'bad-passphrase': 'Those words are not a NymVPN passphrase. Check them and try again.',
@@ -27,7 +24,7 @@ const STILL_LISTED = 'This device may still be listed on your NymVPN account; yo
 
 const sentence = (words) => words === '' ? words : words[0].toUpperCase() + words.slice(1)
 
-export function createGui ({ document, channel, clipboard, storage, names, code = referralCode(config), freeCode = freeCodeOf(config), now = Date.now, after = setTimeout }) {
+export function createGui ({ document, channel, clipboard, storage, names, now = Date.now, after = setTimeout }) {
   const el = (id) => document.getElementById(id)
   const waiting = new Map()
   let asked = 0
@@ -58,23 +55,18 @@ export function createGui ({ document, channel, clipboard, storage, names, code 
   const problem = (reply) => { el('problem').textContent = reply.ok ? '' : PROBLEMS[reply.code] ?? (reply.words || 'Something went wrong.') }
 
   const kept = createKept(storage)
-  const codes = bindCodes({
-    el,
-    kept,
-    freeCode,
-    redeem: (value) => ask('redeem', { code: value }),
-    after: async (taken) => {
-      await refreshView()
-      if (taken && screen === 'no-subscription') plan.codeTaken()
-    }
-  })
-  const plan = bindPlan({
+  const paying = bindPaying({
     document,
     el,
-    code,
     now,
     after,
     changed: () => { show() },
+    login: async (fields) => {
+      const reply = await ask('login', fields)
+      await refreshView()
+      return reply
+    },
+    words: async () => (await ask('words')).words ?? null,
     refresh: async () => {
       await ask('refresh')
       await refreshView()
@@ -125,8 +117,8 @@ export function createGui ({ document, channel, clipboard, storage, names, code 
 
   function show () {
     const next = screenOf(view)
-    // The reads made while a payment is awaited leave the screen as it is.
-    if (plan.waiting && view?.status?.phase === 'checking' && ['no-subscription', 'ready', 'connected'].includes(screen)) return
+    // The reads made beside Nym's payment page leave it standing.
+    if (paying.open && view?.status?.phase === 'checking') return
     screen = next
     for (const name of SECTIONS) el(`screen-${name}`).hidden = name !== next
     const status = view?.status
@@ -140,9 +132,8 @@ export function createGui ({ document, channel, clipboard, storage, names, code 
     const id = status?.account?.id ?? ''
     el('account-id').textContent = shortAccount(id)
     el('account-id').title = id
-    plan.show(next, status)
-    codes.show(next, plan.coded)
-    words.show(signedIn ? status.account : null)
+    paying.show(next, status)
+    words.show(signedIn ? status.account : null, paying.open)
 
     if (next === 'working') {
       el('title-working').textContent = workingTitle(status, now())
@@ -171,7 +162,7 @@ export function createGui ({ document, channel, clipboard, storage, names, code 
     followLive()
     if (next === 'ready' || next === 'connected' || next === 'failed') void loadCountries()
     if (next === 'signed-out') countries = undefined
-    const title = next === 'loading' ? '' : next === 'signed-out' ? 'Sign in, or get a plan' : el(`title-${next}`).textContent
+    const title = next === 'loading' ? '' : el(paying.open ? 'title-pay' : `title-${next}`).textContent
     if (title !== heading) say(title)
     heading = title
   }
@@ -273,17 +264,8 @@ export function createGui ({ document, channel, clipboard, storage, names, code 
     await refreshView()
   })
 
-  bindReferral({
-    code,
-    disclosure: el('disclosure'),
-    words: el('disclosure-words'),
-    declined: el('no-referral'),
-    storage,
-    show: (_url, declined) => { plan.decline(declined) }
-  })
-
   show()
-  return { start: refreshView }
+  return { start: refreshView, get screen () { return screen } }
 }
 
 if (typeof document !== 'undefined') {

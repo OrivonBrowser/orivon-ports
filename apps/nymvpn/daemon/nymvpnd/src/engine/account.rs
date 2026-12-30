@@ -54,7 +54,7 @@ impl Engine {
         self.publish();
     }
 
-    pub(super) async fn login(self: &Arc<Self>, passphrase: &str) -> Result<(), Fail> {
+    pub(super) async fn login(self: &Arc<Self>, passphrase: &str, made: bool) -> Result<(), Fail> {
         let parts = self.parts()?;
         let _turn = self.account_turn.lock().await;
         // What runs belongs to whoever was signed in before.
@@ -63,7 +63,7 @@ impl Engine {
         lock(&self.inner).blocked = false;
         self.set_checking(true);
         let began = Instant::now();
-        let result = parts.account.login(passphrase).await;
+        let result = parts.account.login(passphrase, made).await;
         let signed_in = self.read_view(&parts).await;
         // A registration belongs to the sign in it was made under.
         if result.is_ok() || !signed_in {
@@ -125,7 +125,7 @@ impl Engine {
         result
     }
 
-    /// The words of an account made here, for the person to write down.
+    /// The words of the account in use: for the person to write down, and to open its page on nym.com.
     pub(super) async fn words(&self) -> Result<Option<String>, Fail> {
         let parts = self.parts()?;
         if !lock(&self.inner).view.signed_in {

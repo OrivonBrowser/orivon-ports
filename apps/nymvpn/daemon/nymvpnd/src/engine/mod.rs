@@ -230,7 +230,8 @@ impl Engine {
             "login" => {
                 let passphrase = message.get("passphrase").and_then(Value::as_str);
                 let passphrase = passphrase.ok_or_else(|| Fail::new("bad-passphrase", "No passphrase was given."))?;
-                self.login(passphrase).await?;
+                let made = message.get("made").and_then(Value::as_bool).unwrap_or(false);
+                self.login(passphrase, made).await?;
             }
             "redeem" => {
                 let code = message.get("code").and_then(Value::as_str);

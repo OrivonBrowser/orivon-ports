@@ -1,16 +1,20 @@
-// The two checkout addresses on nym.com, and what a plan's end says.
+// The addresses of Nym's payment page, each with Orivon's code, and what a plan's end says.
 
-const SITE = 'https://nym.com'
+import catalogue from '../../plan.json' with { type: 'json' }
+import referral from '../../referral.json' with { type: 'json' }
+
+export const SITE = 'https://nym.com'
 export const WARN_DAYS = 7
 const DAY_MS = 24 * 60 * 60_000
 
-/** `plan` is an id of plans.json. `nym` pays with the NYM token. `code` is the referral code or null. */
-export function payLink ({ plan, signedIn, nym, code, declined }) {
-  const query = `planId=${encodeURIComponent(plan)}${nym ? '&pay=nym' : ''}`
-  const ref = code === null || declined ? '' : `&ref=${encodeURIComponent(code)}`
-  if (!signedIn) return `${SITE}/checkout-v2/create-account?${query}${ref}`
-  return `${SITE}/account/login?redirect=${encodeURIComponent(`/checkout-v2/purchase?${query}`)}${ref}`
-}
+const PURCHASE = `/checkout-v2/purchase?planId=${encodeURIComponent(catalogue.plan.id)}`
+const REF = `ref=${encodeURIComponent(referral.code)}`
+
+/** The payment page. It makes an account by itself when the person pays and is signed in to none. */
+export const PAY = `${SITE}${PURCHASE}&${REF}`
+
+/** The sign-in of nym.com, which goes on to the payment page: for an account whose words are not known here. */
+export const SIGN_IN_AND_PAY = `${SITE}/account/login?redirect=${encodeURIComponent(PURCHASE)}&${REF}`
 
 /** Whole days left of a running plan when there are 7 or fewer, otherwise undefined. */
 export function daysLeft (subscription, now) {
@@ -22,4 +26,4 @@ export function daysLeft (subscription, now) {
 
 export const endingTitle = (days) => `Your plan ends in ${days} ${days === 1 ? 'day' : 'days'}`
 
-export const noPlanTitle = (subscription, now) => Date.parse(subscription?.until) <= now ? 'Your plan has ended' : 'No active plan'
+export const payTitle = (subscription, now) => Date.parse(subscription?.until) <= now ? 'Your plan has ended' : 'Get NymVPN'

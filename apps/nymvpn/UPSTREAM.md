@@ -280,7 +280,7 @@ their licences; their context lines quote those files. Nothing else of theirs: t
 `/tmp/orivon-nymvpn-build`.
 
 The rest of the app is this repository's own: `PROTOCOL.md` (how the page and the program talk), `referral.json` (the
-referral code), `daemon/.gitignore`, the files under `test/`, and the two JSON files under `daemon/link/tests/data/`, captured
+referral code), `plan.json` (the plan the payment page opens on), `daemon/.gitignore`, the files under `test/`, and the two JSON files under `daemon/link/tests/data/`, captured
 answers of Nym's public gateway directory and status service, kept for the tests that read them.
 
 ## What to re-check when the pin moves

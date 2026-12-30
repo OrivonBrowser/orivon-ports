@@ -1,32 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { daysLeft, endingTitle, noPlanTitle, payLink } from '../page/src/pay.js'
-import { freeCodeOf } from '../page/src/referral.js'
-import { differences, plansOf, usdCents } from './plans.live.mjs'
+import { daysLeft, endingTitle, PAY, payTitle } from '../page/src/pay.js'
+import { planIn } from './plan.live.mjs'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
-const plans = JSON.parse(read('../plans.json')).plans as Array<{ id: string, months: number, usdCents: number }>
-
-describe('the checkout addresses', () => {
-  const link = (more: object) => payLink({ plan: 'P1', signedIn: false, nym: false, code: 'orivon', declined: false, ...more })
-
-  it('makes an account for a person with none', () => {
-    expect(link({})).toBe('https://nym.com/checkout-v2/create-account?planId=P1&ref=orivon')
-    expect(link({ nym: true })).toBe('https://nym.com/checkout-v2/create-account?planId=P1&pay=nym&ref=orivon')
-  })
-
-  it('goes through the sign-in of nym.com for an account that exists', () => {
-    expect(link({ signedIn: true })).toBe('https://nym.com/account/login?redirect=%2Fcheckout-v2%2Fpurchase%3FplanId%3DP1&ref=orivon')
-    expect(link({ signedIn: true, nym: true })).toBe('https://nym.com/account/login?redirect=%2Fcheckout-v2%2Fpurchase%3FplanId%3DP1%26pay%3Dnym&ref=orivon')
-  })
-
-  it('carries no referral code when there is none or the person refuses it', () => {
-    for (const more of [{ code: null }, { declined: true }]) {
-      expect(link(more)).not.toContain('ref=')
-      expect(link({ ...more, signedIn: true })).not.toContain('ref=')
-    }
-  })
-})
 
 describe('the end of a plan', () => {
   const now = Date.parse('2027-01-10T00:00:00Z')
@@ -39,31 +16,33 @@ describe('the end of a plan', () => {
     expect(daysLeft({ active: true, until: '2027-01-18T00:00:00Z' }, now)).toBeUndefined()
     expect(daysLeft(null, now)).toBeUndefined()
     expect([endingTitle(1), endingTitle(3)]).toEqual(['Your plan ends in 1 day', 'Your plan ends in 3 days'])
-    expect(noPlanTitle({ until: '2027-01-09T00:00:00Z' }, now)).toBe('Your plan has ended')
-    expect(noPlanTitle(null, now)).toBe('No active plan')
+    expect(payTitle({ until: '2027-01-09T00:00:00Z' }, now)).toBe('Your plan has ended')
+    expect(payTitle(null, now)).toBe('Get NymVPN')
   })
 })
 
-describe('the plans and the free code', () => {
-  it('are on the page as plans.json has them', () => {
-    const html = read('../page/gui.html')
-    for (const { months, usdCents: cents } of plans) {
-      expect(html).toMatch(new RegExp(`id="plan-${months}" value="${months}"[^>]*>\\s*<span class="plan-name">[^<]+</span>\\s*<span class="plan-price">\\$${cents / 100}<`))
+describe('Orivon\'s code', () => {
+  it('is one a link can carry, and is in every link of both pages', () => {
+    const { code } = JSON.parse(read('../referral.json'))
+    expect(code).toMatch(/^[A-Za-z0-9_-]{1,64}$/)
+    expect(PAY.endsWith(`&ref=${code}`)).toBe(true)
+    for (const path of ['../page/index.html', '../page/gui.html']) {
+      const links = [...read(path).matchAll(/href="(https:\/\/nym\.com[^"]*)"/g)].map((match) => match[1]!)
+      expect(links.length, path).toBeGreaterThan(0)
+      for (const link of links) expect(new URL(link).searchParams.get('ref'), `${path}: ${link}`).toBe(code)
+      expect(read(path)).toMatch(/Orivon earns half of the price of your plan, and you pay the same/)
     }
   })
+})
 
-  it('takes only a free code that is one', () => {
-    expect(freeCodeOf({ freeCode: 'ABC-1' })).toBe('ABC-1')
-    for (const freeCode of [null, '', 'a b', 5]) expect(freeCodeOf({ freeCode })).toBeNull()
-  })
+describe('the plan the page opens on', () => {
+  const ours = JSON.parse(read('../plan.json')).plan
 
-  it('reads the plans from the page of nym.com and says what differs', () => {
-    const theirs = plans.map((plan) => ({ id: plan.id, duration_months: plan.months, prices: [{ currency: 'eur', discounted_price: 1 }, { currency: 'usd', discounted_price: plan.usdCents }] }))
+  it('is found in the page of nym.com by its id, with its length', () => {
+    const theirs = [{ id: 'other', duration_months: 1, prices: [{ x: 1 }] }, { id: ours.id, duration_months: ours.months, prices: [] }]
     const html = `<script>push("{\\"plans\\":${JSON.stringify(theirs).replaceAll('"', '\\"')}}")</script>`
-    expect(differences(plans, plansOf(html))).toEqual([])
-    expect(usdCents(theirs[0]!.prices)).toBe(800)
-    theirs[0]!.prices[1]!.discounted_price = 900
-    expect(differences(plans, theirs)).toEqual(['1 months: 900 US cents, plans.json says 800'])
-    expect(() => plansOf('<html></html>')).toThrow(/no plans/)
+    expect(planIn(html, ours.id)).toMatchObject({ duration_months: ours.months })
+    expect(planIn(html, 'gone')).toBeUndefined()
+    expect(() => planIn('<html></html>', ours.id)).toThrow(/no plans/)
   })
 })

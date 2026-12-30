@@ -8,7 +8,7 @@ const COUNTRY = /^[A-Z]{2}$/
 const country = (value) => typeof value === 'string' && COUNTRY.test(value) ? value : null
 
 const FIELDS = {
-  login: (message) => ({ passphrase: typeof message.passphrase === 'string' ? message.passphrase : '' }),
+  login: (message) => ({ passphrase: typeof message.passphrase === 'string' ? message.passphrase : '', made: message.made === true }),
   redeem: (message) => ({ code: typeof message.code === 'string' ? message.code : '' }),
   words: () => ({}),
   logout: () => ({}),

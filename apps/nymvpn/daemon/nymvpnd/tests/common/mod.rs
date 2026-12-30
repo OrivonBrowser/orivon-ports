@@ -96,7 +96,7 @@ struct FakeAccount {
 
 #[async_trait]
 impl Account for FakeAccount {
-    async fn login(&self, passphrase: &str) -> Result<(), Fail> {
+    async fn login(&self, passphrase: &str, made: bool) -> Result<(), Fail> {
         if let Some(code) = self.world.lock().unwrap().login_fails {
             return Err(Fail::new(code, "no"));
         }
@@ -104,6 +104,7 @@ impl Account for FakeAccount {
             return Err(Fail::new("bad-passphrase", "These are not the words of an account."));
         }
         *self.signed_in.lock().unwrap() = true;
+        self.world.lock().unwrap().made = made;
         self.keeper.save_account(json!({ "who": "someone" })).await.map_err(|e| Fail::new("failed", e.0))
     }
 

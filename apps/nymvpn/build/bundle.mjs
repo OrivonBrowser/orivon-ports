@@ -1,4 +1,4 @@
-// The served tree but the program: the three scripts bundled, the documents, the styles, the icon, the app's licence.
+// The served tree but the program: the two scripts bundled, the documents, the styles, the icon, the app's licence.
 
 import { createRequire } from 'node:module'
 import { cp, mkdir } from 'node:fs/promises'
@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { stableBundlePaths, loadShimPlugin, printWarnings } from '../../../src/build/esbuild-kit.mjs'
 
 export const PAGE_FILES = ['index.html', 'gui.html', 'host.html', 'styles.css', 'assets']
-export const SCRIPTS = ['host', 'gui', 'site']
+export const SCRIPTS = ['host', 'gui']
 
 /** `programDir` holds jco's `nymvpnd.js`, which the hidden page imports as `program`. Returns the files the scripts are made of. */
 export async function bundlePage ({ appDir, outDir, toolsDir, programDir }) {

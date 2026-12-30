@@ -4,13 +4,12 @@
 
 **NymVPN as a tunnel in Orivon.** The traffic a person sends through it goes over two Nym gateways,
 one where it enters and one where it leaves, each a WireGuard tunnel in user space. No program is
-installed and nothing needs root. It takes a code for free time, or a NymVPN account bought on
-nym.com.
+installed and nothing needs root. A plan is bought on Nym's own page, inside the settings page.
 
 | | |
 |---|---|
 | Built on | [Nym](https://github.com/nymtech/nym) (`smoldvpn`, `nym-lp`, the ecash libraries), commit `ee8d1e0207ee` |
-| Version | 0.1.0 |
+| Version | 0.2.0 |
 | Licence | GPL-3.0-only, the whole app ([`LICENSE`](LICENSE)), not this repository's licence: why is in [`UPSTREAM.md`](UPSTREAM.md) |
 | Recipe | [`recipe.json`](recipe.json), [`orivon.json`](orivon.json), [`PROTOCOL.md`](PROTOCOL.md) |
 | Name | `nymvpn.orivonstack.eth` |
@@ -31,17 +30,28 @@ Measured on one computer (Linux), with a real account:
 The pages, the door, the tunnel opener and the settings page are also tested against a stand-in for the program (`test/`).
 Not run: Windows, macOS, a network that blocks UDP, a sleep and wake. The referral code is `orivon` (`referral.json`).
 
-## Codes and payment
+## Paying
 
-The settings page takes a code for free time (**Have a code?**) and links the three plans of [`plans.json`](plans.json) to
-checkout on nym.com, where the person chooses how to pay. A code with no account signed in makes a new account; its 24 words
-are shown until the person says they are saved, and can be shown again under Account.
+With no account, or none with a plan, the settings page is Nym's own payment page: `nym.com/checkout-v2/purchase`, shown inside it
+in a `<webview>` (Orivon's `web.embed`), with every way to pay Nym takes and Nym's prices and tax. It opens on the plan of
+[`plan.json`](plan.json); the page's own Pricing button leads to the others.
 
-The free offer stands on the page when `freeCode` in [`referral.json`](referral.json) is a code: set it, then build the pages
-anew. It is one code for everybody, and anyone can read the file, so a list of one-use codes must never go in it. After Nym
-refuses it, the card stays away on that computer.
+The account is connected in both directions, by the place where nym.com keeps a tab's sign-in (`sessionStorage`):
 
-`node test/plans.live.mjs` reads nym.com's pricing page once and says what differs from `plans.json`.
+- **An account in use here** is put there before the payment page loads, so the page opens signed in to it.
+- **An account the page makes when the person pays**, or signs in to, is read from there within a second or two, before any money
+  moves, and NymVPN signs in to it. Its 24 words are then kept with the account, and shown to be saved once the plan is on.
+
+An account in use here is never replaced by another one of the page's. The plan is noticed by reading the account every 30 s, every
+10 s once Nym says a payment is on its way.
+
+A way to pay that needs a window of its own (Google Pay may) works only in a tab: the page says so and links one. An account made in a
+tab is signed in to with its 24 words, under **I have an account**.
+
+`node test/plan.live.mjs` reads nym.com's pricing page once and says whether the plan of `plan.json` is still there. The place of the
+sign-in is nym.com's own and may change: the page then still takes payments, and the person signs in with the 24 words Nym shows.
+
+The program can also turn a code for free time into a plan (`redeem` in [`PROTOCOL.md`](PROTOCOL.md)); no page offers it.
 
 ## Who learns what
 
@@ -49,6 +59,8 @@ refuses it, the card stays away on that computer.
 - The exit gateway learns the addresses of the sites, and not yours.
 - Nym's account service learns your account, your address when it is asked (hourly while Orivon is open and you are signed in), and when tickets
   are made, and not where they are spent. Nym's gateway directory and status service are read from your address too.
+- nym.com, and the company that handles the way to pay you choose (Stripe for cards), learn what they learn in any browser when you
+  pay there. That page loads each time the settings page is opened with no plan.
 - Cloudflare's resolver (1.1.1.1), or Quad9's (9.9.9.9) when that does not answer, learns the names of the sites, asked from
   the exit. An answer is kept for as long as its record says, 30 s to 10 minutes, and only in memory.
 - Cloudflare's speed test (speed.cloudflare.com) sees the exit's address when new gateways are measured.
@@ -71,8 +83,6 @@ Known gaps:
 - **It can only connect once Nym has given tickets.** Nym usually takes about 15 seconds and now and then hours; the program
   waits, asks again at growing pauses and goes on by itself. It replaces tickets three days before they end, so a device
   that has some outlasts such a time.
-- **The referral switch is kept apart** on the site's page and on the settings page: they are two
-  sessions of one origin.
 - **From a loopback or plain-http address the sign-in lasts until Orivon quits**, as an
   integration's storage does there.
 
@@ -112,8 +122,8 @@ is named by `NYMVPND_BIN`; the transpiled component by `NYMVPND_P2`, run with
 | `page/src/clock.js` | The program's wall clock, read from the computer at each call |
 | `build/licences.mjs` | The licence texts of what is compiled in |
 | `page/gui.html`, `src/gui.js` | The settings page, which talks to the hidden page over a `BroadcastChannel` |
-| `page/src/codes.js`, `words.js`, `plan.js`, `pay.js` | On it: the code cards, the 24 words, the plan card and the wait for a payment, the checkout addresses |
-| `page/index.html`, `src/site.js` | The site's own page, with the link to Nym's pricing |
+| `page/src/paying.js`, `checkout.js`, `pay.js`, `words.js` | On it: the payment screen and the wait for the plan, Nym's page in its `<webview>`, its addresses, the 24 words |
+| `page/index.html` | The site's own page, with the link to Nym's pricing |
 
 **Why the program's HTTPS goes over sockets.** An integration's hidden page serves its own bundle
 and nothing else: its `fetch` reaches no host, granted or not. The program's requests go out over
@@ -135,13 +145,12 @@ The site itself asks for nothing. The tunnel's declaration asks for:
 | `net.udp.bind.network` `49152-65535` | WireGuard sends and receives on one socket of its own; a socket bound to loopback reaches no gateway |
 | `net.udp.send` `*:*` | A gateway's WireGuard address and port are told at registration. The manifest reader takes a wildcard host for UDP only with a wildcard port |
 | `net.https.connect` six hosts on 443 | Nym's account API, its two fronts, the gateway directory and Nym's status service, which says which gateways its probe saw work. Named, so no other host can be asked. `nym.com` is not asked by the program: the grant lets the settings page's payment links open it in a tab |
+| `web.embed` `*` | Nym's payment page. A bank's check of a card opens a frame at the bank's own address, which cannot be named ahead, so any public site may be shown; the page itself only ever opens nym.com |
 | `secrets` | Seals the key of the state |
 
 A wildcard host reaches public addresses only, never this computer or a private network.
 
-## The referral link
+## The referral code
 
-`referral.json` holds Orivon's referral code, `null` for none. With a code, the links to nym.com carry it (the plans of the
-settings page, and the pricing link of the site's page), the page says in body text who earns, for which plans, how long
-nym.com keeps the code and that a friend's code is replaced, and a switch used before a link is opened takes the code off.
-Without one the links are plain and nothing is said. The page fetches nothing from nym.com: its links open in a new tab.
+`referral.json` holds Orivon's code. Every address of nym.com on either page carries it, and each page says beside it who earns and
+that the price is the same. There is no switch for it.

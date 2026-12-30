@@ -35,9 +35,9 @@ and its fields, or `ok` false with `code` and `words`. An event has `event` and 
 | `ask` | Fields | Answer |
 |---|---|---|
 | `init` | `state`: the text of the last `save`, or null | `signedIn`. First question on every start; nothing touches the network before it |
-| `login` | `passphrase` | Checks the words, signs in, registers this device when needed. Codes: `bad-passphrase`, `unknown-account`, `inactive-account`, `device-limit`, `offline`, `failed`. An account with no subscription still signs in (`status` says so) |
+| `login` | `passphrase`; `made`: true when the account was just made for the person, on nym.com's payment page | Checks the words, signs in, registers this device when needed. Codes: `bad-passphrase`, `unknown-account`, `inactive-account`, `device-limit`, `offline`, `failed`. An account with no subscription still signs in (`status` says so) |
 | `redeem` | `code` | Turns a code for free time into a plan. Signed in: on that account. Signed out: on a new account the program makes, which it then signs in to; `made` is true in that answer. The new account's words are kept before the code is sent, so when the answer is lost (`offline`) the same question asked again finds the account and spends no second code. Codes: `bad-code` (Nym refused it: mistyped, used up or over), `offline`, `device-limit`, `failed` |
-| `words` | | `words`: the 24 words of the account when the program made it, otherwise null |
+| `words` | | `words`: the words of the account in use. Null when nobody is signed in, and for an account signed in to before the program kept them, until its words are given again |
 | `logout` | | `removed`: true once this device is off the account, false when it stays listed there (Nym did not answer within 10 s, or refused), so the person removes it on Nym's site. Either way everything is forgotten and an empty state saved. The phase is `signing-out` while it runs |
 | `refresh` | | Reads the account again. When Nym says the account is unknown or closed the program signs out, and `status` carries the code in `problem` |
 | `countries` | | `countries`: `[{ "code": "CH", "entry": 12, "exit": 9 }]`, usable gateways of each |
@@ -75,8 +75,8 @@ and its fields, or `ok` false with `code` and `words`. An event has `event` and 
 
 Members that do not apply are null. `idle` is signed in, paid and not connected.
 
-`account.made`: the program made this account from a code and keeps its words, which the person has seen nowhere else. They leave the program
-only as the answer to `words`, and are forgotten with the account.
+`account.made`: this account was made for the person, from a code or while they paid, so they may still have to save its words. An
+account's words leave the program only as the answer to `words`, and are forgotten with the account.
 
 `measuring`: new gateways carried their first bytes and are measured, 5 s at most, before anything of the person's runs through
 them. A pair that carries under 150 kB/s, while this computer's own line is at least four times as fast, is left for another;

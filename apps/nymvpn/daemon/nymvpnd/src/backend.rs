@@ -68,7 +68,7 @@ pub struct Stock {
 pub struct AccountView {
     pub signed_in: bool,
     pub id: Option<String>,
-    /// The program made this account from a code and keeps its words.
+    /// The account was made for the person, from a code or while they paid, so its words may still have to be saved.
     pub made: bool,
     pub subscription: Option<Subscription>,
     pub usage: Option<Usage>,
@@ -77,10 +77,11 @@ pub struct AccountView {
 
 #[async_trait]
 pub trait Account: Send + Sync {
-    async fn login(&self, passphrase: &str) -> Result<(), Fail>;
+    /// `made`: the account was just made for the person, on nym.com's payment page.
+    async fn login(&self, passphrase: &str, made: bool) -> Result<(), Fail>;
     /// Takes a code for free time. Says whether that made a new account, which is then signed in to.
     async fn redeem(&self, code: &str) -> Result<bool, Fail>;
-    /// The words of an account made here, while it is signed in.
+    /// The words of the account, while it is signed in.
     async fn words(&self) -> Option<String>;
     /// Forgets everything, also when Nym cannot be reached. Says whether this device is off the account.
     async fn logout(&self) -> bool;

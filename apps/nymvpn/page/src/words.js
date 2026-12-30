@@ -1,4 +1,4 @@
-// The 24 words of an account this page made from a code. They are asked for when their card opens and leave the document
+// The 24 words of an account that was made for the person. They are asked for when their card opens and leave the document
 // when it closes.
 
 export const savedKey = (id) => `nymvpn-words-saved-${id}`
@@ -71,8 +71,8 @@ export function bindWords ({ document, el, kept, clipboard, say, read, changed }
   })
 
   return {
-    /** `account` is the signed-in account of the status, or null. */
-    show (account) {
+    /** `account` is the signed-in account of the status, or null. `quiet`: the card opens only when it is asked for. */
+    show (account, quiet = false) {
       const made = account?.made === true && typeof account.id === 'string'
       if (!made || account.id !== id) {
         if (id !== undefined) close()
@@ -80,7 +80,7 @@ export function bindWords ({ document, el, kept, clipboard, say, read, changed }
         asked = false
       }
       const saved = made && kept.has(savedKey(id))
-      const open = made && (asked || !saved)
+      const open = made && (asked || (!saved && !quiet))
       if (!open && (words !== undefined || loading || failed)) close()
       el('words-card').hidden = !open
       el('show-words').hidden = !made || open

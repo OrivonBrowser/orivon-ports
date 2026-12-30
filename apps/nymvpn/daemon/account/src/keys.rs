@@ -25,6 +25,11 @@ pub(crate) struct AccountKeys {
 }
 
 /// 24 new words for an account the program makes.
+/// Words as they are read and kept: small letters, one space between them.
+pub(crate) fn tidy(words: &str) -> Secret {
+    Secret::new(words.split_whitespace().map(str::to_lowercase).collect::<Vec<_>>().join(" "))
+}
+
 pub(crate) fn new_words() -> Result<Secret, Error> {
     let mut entropy = Zeroizing::new([0u8; 32]);
     rand::fill(&mut entropy[..]);
@@ -35,13 +40,11 @@ pub(crate) fn new_words() -> Result<Secret, Error> {
 impl AccountKeys {
     /// Accepts 12 or 24 BIP39 words, whatever their capitals and spacing.
     pub fn from_passphrase(passphrase: &str) -> Result<Self, Error> {
-        let words = Zeroizing::new(
-            passphrase.split_whitespace().map(str::to_lowercase).collect::<Vec<_>>().join(" "),
-        );
-        if !matches!(words.split(' ').count(), 12 | 24) {
+        let words = tidy(passphrase);
+        if !matches!(words.expose().split(' ').count(), 12 | 24) {
             return Err(Error::BadPassphrase);
         }
-        let mnemonic = Mnemonic::parse_in_normalized(Language::English, &words)
+        let mnemonic = Mnemonic::parse_in_normalized(Language::English, words.expose())
             .map_err(|_| Error::BadPassphrase)?;
         let seed = Zeroizing::new(mnemonic.to_seed_normalized(""));
         let path: DerivationPath = PATH.parse().map_err(|_| failed("derivation path"))?;

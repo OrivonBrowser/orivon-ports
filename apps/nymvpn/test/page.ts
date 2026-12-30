@@ -3,11 +3,12 @@ import { readFileSync } from 'node:fs'
 import { createGui } from '../page/src/gui.js'
 import { createService } from '../page/src/service.js'
 import { harness, until } from './harness.js'
+import { nymPage } from './nym-page.js'
 
 export const HTML = readFileSync(new URL('../page/gui.html', import.meta.url), 'utf8')
 
 /** Only what gui.js uses, for the elements gui.html has: an id the script names and the document lacks throws. */
-function fakeDocument () {
+function fakeDocument (webview: () => any) {
   const element = (hidden = false): any => {
     const listeners: Record<string, Array<(event: any) => unknown>> = {}
     return {
@@ -39,7 +40,7 @@ function fakeDocument () {
       if (found === undefined) throw new Error(`gui.html has no #${id}`)
       return found
     },
-    createElement: () => element(),
+    createElement: (tag: string) => tag === 'webview' ? webview() : element(),
     visibilityState: 'visible',
     seen: [] as Array<() => void>,
     addEventListener (_type: string, listener: () => void) { this.seen.push(listener) }
@@ -61,7 +62,9 @@ function channelPair () {
 const programs: Array<{ stop: () => void }> = []
 export const stopPrograms = (): void => { for (const program of programs.splice(0)) program.stop() }
 
+/** `gui.failing`: how many loads of each new page of Nym's fail; `gui.webviews` false: the page may show no website. */
 export function page (options: Parameters<typeof harness>[0] = {}, gui: Record<string, unknown> = {}) {
+  const webviews: any[] = []
   const [hostEnd, guiEnd] = channelPair()
   let service: ReturnType<typeof createService>
   const made = harness(options)
@@ -74,7 +77,11 @@ export function page (options: Parameters<typeof harness>[0] = {}, gui: Record<s
   const publishStatus = (next: unknown): void => { forced = next; service.publish() }
   const push = setInterval(() => { if (statuses.length > 0) service.publish() }, 10)
   programs.push({ stop: () => clearInterval(push) })
-  const document = fakeDocument()
+  const document = fakeDocument(() => {
+    if (gui['webviews'] === false) return { setAttribute () {}, addEventListener () {} }
+    webviews.push(nymPage(gui['failing'] as number | undefined))
+    return webviews.at(-1)
+  })
   const copied: string[] = []
   const view = createGui({
     document,
@@ -82,13 +89,11 @@ export function page (options: Parameters<typeof harness>[0] = {}, gui: Record<s
     clipboard: { readText: async () => '  from\nthe clipboard ', writeText: async (text: string) => { copied.push(text) } },
     storage: undefined,
     names: new Intl.DisplayNames(['en'], { type: 'region' }),
-    code: null,
-    freeCode: null,
     ...gui
   } as any)
   const el = (id: string) => document.getElementById(id)
-  const shown = () => ['loading', 'silent', 'signed-out', 'no-subscription', 'working', 'ready', 'connected', 'failed'].filter((name) => !el(`screen-${name}`).hidden)
-  return { ...made, view, el, shown, copied, vault, publishStatus, document }
+  const screen = (): string | undefined => view.screen
+  return { ...made, view, el, screen, webviews, gui, copied, vault, publishStatus, document }
 }
 
-export const at = (made: ReturnType<typeof page>, screen: string) => until(() => made.shown()[0] === screen && made.shown().length === 1)
+export const at = (made: ReturnType<typeof page>, screen: string) => until(() => made.screen() === screen)
