@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { countryOptions, screenOf, shortAccount, sizeWords, tidyPassphrase, timeLeftWords } from '../page/src/gui-view.js'
-import { FAKE_PASSPHRASE } from './fake-program.mjs'
+import { FAKE_ID, FAKE_PASSPHRASE } from './fake-program.mjs'
 import { until } from './harness.js'
 import { at, HTML, page, stopPrograms } from './page.js'
 
@@ -12,9 +12,9 @@ describe('the settings page', () => {
     const made = page()
     await made.view.start()
     await at(made, 'signed-out')
-    expect(made.el('plan-card').hidden).toBe(false)
-    expect(made.el('code-card').hidden).toBe(false)
-    expect(made.el('free-card').hidden).toBe(true)
+    expect(made.el('signin-card').hidden).toBe(true)
+    made.el('have-account').fire('click')
+    expect([made.el('signin-card').hidden, made.el('passphrase').focused]).toEqual([false, 1])
     expect(made.el('choose').hidden).toBe(true)
 
     made.el('passphrase').value = ` ${FAKE_PASSPHRASE.replaceAll(' ', '\n')} `
@@ -33,7 +33,7 @@ describe('the settings page', () => {
     expect(made.el('exit-address').textContent).toBe('192.0.2.2')
     expect(made.el('data-used').textContent).toBe('1.5\u00a0MB\u00a0down, 0.0\u00a0MB\u00a0up')
     expect(made.el('plan-used').textContent).toBe('1 of 2000 GB')
-    expect(made.el('account-id').textContent).toBe('n1fakeaccount')
+    expect(made.el('account-id').textContent).toBe(shortAccount(FAKE_ID))
 
     made.el('disconnect').fire('click')
     await at(made, 'ready')
@@ -67,7 +67,7 @@ describe('the settings page', () => {
     const made = page({ state: JSON.stringify({ signedIn: true }) })
     await made.view.start()
     await at(made, 'ready')
-    made.publishStatus({ phase: 'signing-out', account: { id: 'n1fakeaccount' } })
+    made.publishStatus({ phase: 'signing-out', account: { id: FAKE_ID } })
     await at(made, 'working')
     expect(made.el('title-working').textContent).toBe('Signing out')
     expect(made.el('message').textContent).toBe('Signing out')
@@ -79,8 +79,9 @@ describe('the settings page', () => {
 
   it('says that Nym is slow once it is, how long it has been, and that it connects by itself', async () => {
     let clock = Date.parse('2026-12-23T15:00:00Z')
-    const made = page({}, { now: () => clock })
+    const made = page({ state: JSON.stringify({ signedIn: true }) }, { now: () => clock })
     await made.view.start()
+    await at(made, 'ready')
     const waitingSince = clock / 1000 - 10
     made.publishStatus({ phase: 'getting-tickets', waitingSince })
     await at(made, 'working')
@@ -98,8 +99,9 @@ describe('the settings page', () => {
   it('writes the waiting time again while nothing else changes', async () => {
     let clock = Date.parse('2026-12-23T15:00:00Z')
     const timers: Array<{ run: () => void, ms: number }> = []
-    const made = page({}, { now: () => clock, after: (run: () => void, ms: number) => { timers.push({ run, ms }) } })
+    const made = page({ state: JSON.stringify({ signedIn: true }) }, { now: () => clock, after: (run: () => void, ms: number) => { timers.push({ run, ms }) } })
     await made.view.start()
+    await at(made, 'ready')
     made.publishStatus({ phase: 'getting-tickets', waitingSince: clock / 1000 - 60 })
     await until(() => made.el('working-words').textContent.includes(' 1 min ago'))
     clock += 5 * 60_000
@@ -159,7 +161,7 @@ describe('the settings page', () => {
     made.el('signin').fire('submit')
     await until(() => made.el('problem').textContent !== '')
     expect(made.el('problem').textContent).toMatch(/not a NymVPN passphrase/)
-    expect(made.shown()).toEqual(['signed-out'])
+    expect(made.screen()).toBe('signed-out')
   })
 
   it('shows the countries of a tunnel that is already up, until the person picks others', async () => {
@@ -218,7 +220,7 @@ describe('the settings page', () => {
   it('says NymVPN is not running when nothing answers', async () => {
     const made = page({}, { channel: { addEventListener () {}, postMessage () {} }, after: (run: () => void) => { setTimeout(run, 1) } })
     await made.view.start()
-    expect(made.shown()).toEqual(['silent'])
+    expect([made.screen(), made.el('screen-silent').hidden]).toEqual(['silent', false])
   })
 })
 

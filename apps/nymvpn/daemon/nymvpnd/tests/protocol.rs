@@ -67,6 +67,17 @@ async fn login_saves_the_state_and_no_line_holds_the_passphrase() {
 }
 
 #[tokio::test]
+async fn login_says_an_account_was_made_only_when_it_is_told_so() {
+    for (fields, made) in [(json!({ "passphrase": PASSPHRASE }), false), (json!({ "passphrase": PASSPHRASE, "made": true }), true)] {
+        let program = program().await;
+        let mut control = Control::open(&program).await;
+        control.ask("init", json!({ "state": null })).await;
+        assert_eq!(control.ask("login", fields).await["ok"], true);
+        assert_eq!(control.last_status()["account"]["made"], made);
+    }
+}
+
+#[tokio::test]
 async fn login_passes_each_code_on() {
     for code in ["unknown-account", "inactive-account", "device-limit", "offline", "failed"] {
         let program = program().await;

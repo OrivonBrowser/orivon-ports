@@ -9,6 +9,19 @@ const WORKING = {
   'signing-out': 'Removing this device from your account'
 }
 
+const PROBLEMS = {
+  'bad-passphrase': 'Those words are not a NymVPN passphrase. Check them and try again.',
+  'unknown-account': 'Nym has no account for this passphrase.',
+  'inactive-account': 'This account is not active.',
+  'device-limit': 'This account already has its full number of devices. Remove one on nym.com, then try again.',
+  offline: 'Nym could not be reached. Check your connection and try again.'
+}
+
+const sentence = (words) => words === '' ? words : words[0].toUpperCase() + words.slice(1)
+
+/** What a refusal of the program means to the person. */
+export const problemWords = ({ code, words }) => PROBLEMS[code] ?? (sentence(words ?? '') || 'Something went wrong.')
+
 export function screenOf (view) {
   if (view === undefined) return 'loading'
   if (view === null) return 'silent'

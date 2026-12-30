@@ -3,9 +3,13 @@
 
 import { createLineReader, encodeLine } from '../page/src/lines.js'
 
-export const FAKE_PASSPHRASE = 'fake words that open the fake account'
+const list = (letter) => Array.from({ length: 24 }, (_, at) => `${letter}${String.fromCharCode(97 + at)}`).join(' ')
+/** The words of an account the person has. */
+export const FAKE_PASSPHRASE = list('mine')
+export const FAKE_ID = 'n1fakeaccountfakeaccountfakeaccountfake'
 export const FAKE_CODE = 'FAKE-CODE'
-export const FAKE_WORDS = Array.from({ length: 24 }, (_, at) => `word${at + 1}`).join(' ')
+/** The words of an account that was made for them. */
+export const FAKE_WORDS = list('new')
 const HEALTH = 'https://nymvpn.com/api/public/v1/health'
 
 const COUNTRIES = [
@@ -22,7 +26,7 @@ const COUNTRIES = [
  * @returns {any}
  */
 export function fakeProgram (net, options = {}) {
-  const { passphrase = FAKE_PASSPHRASE, port = 1, healthUrl = HEALTH, removed = true, dial, redeemFails, planLate = false } = options
+  const { passphrases = [FAKE_PASSPHRASE, FAKE_WORDS], port = 1, healthUrl = HEALTH, removed = true, dial, redeemFails, planLate = false, wordless = false, loginFails } = options
   let { subscribed = true, made = false } = options
   const fake = { asks: [], streams: [], logins: 0, codes: [] }
   let finish
@@ -30,6 +34,7 @@ export function fakeProgram (net, options = {}) {
   fake.crash = () => { finish(1) }
 
   let signedIn = false
+  let words = wordless ? null : made ? FAKE_WORDS : FAKE_PASSPHRASE
   let connected = null
   let control
   let nextId = 1
@@ -50,7 +55,7 @@ export function fakeProgram (net, options = {}) {
   const status = () => send({
     event: 'status',
     phase: phase(),
-    account: signedIn ? { id: 'n1fakeaccount', made } : null,
+    account: signedIn ? { id: FAKE_ID, made } : null,
     subscription: signedIn && subscribed ? { active: true, until: '2027-01-22T00:00:00Z', kind: 'freepass' } : null,
     usage: signedIn ? { usedGB: 1, limitGB: 2000, resetsOn: null } : null,
     tickets: null,
@@ -74,11 +79,14 @@ export function fakeProgram (net, options = {}) {
     },
     async login (message) {
       fake.logins += 1
-      if (message.passphrase !== passphrase) throw { code: 'bad-passphrase', words: 'not a passphrase' }
+      if (loginFails !== undefined) throw { code: loginFails, words: `fake ${loginFails}` }
+      if (!passphrases.includes(message.passphrase)) throw { code: 'bad-passphrase', words: 'not a passphrase' }
       const health = await question('http', { method: 'GET', url: healthUrl, headers: { accept: 'application/json' }, body: null, timeoutMs: 5000 })
       fake.health = health
       if (!health.ok) throw { code: health.code, words: health.words }
       signedIn = true
+      words = message.passphrase
+      made = message.made === true
       await keep()
       return {}
     },
@@ -87,14 +95,17 @@ export function fakeProgram (net, options = {}) {
       if (redeemFails !== undefined) throw { code: redeemFails, words: `fake ${redeemFails}` }
       if (code !== FAKE_CODE) throw { code: 'bad-code', words: 'not a code' }
       const fresh = !signedIn
-      if (fresh) made = true
+      if (fresh) {
+        made = true
+        words = FAKE_WORDS
+      }
       signedIn = true
       // The plan of a code may come on only at a later reading.
       subscribed = !planLate
       await keep()
       return fresh ? { made: true } : {}
     },
-    async words () { return { words: made ? FAKE_WORDS : null } },
+    async words () { return { words: signedIn ? words : null } },
     async logout () {
       signedIn = false
       connected = null

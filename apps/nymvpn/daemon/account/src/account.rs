@@ -24,7 +24,7 @@ const LOGOUT_WAIT: Duration = Duration::from_secs(10);
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct Device {
     pub id: String,
-    /// The program made this account from a code and keeps its words.
+    /// The account was made for the person, from a code or while they paid, so its words may still have to be saved.
     pub made: bool,
 }
 
@@ -164,9 +164,19 @@ impl Account {
         ))
     }
 
-    /// Signs in, and registers this device when there is a subscription to use it with.
+    /// Signs in with words the person gave, and registers this device when there is a subscription to use it with.
     pub async fn login(&self, passphrase: &str) -> Result<View, Error> {
+        self.sign_in(passphrase, true).await
+    }
+
+    /// Signs in to an account that was just made for the person outside this program, on nym.com's payment page.
+    pub async fn login_made(&self, passphrase: &str) -> Result<View, Error> {
+        self.sign_in(passphrase, false).await
+    }
+
+    async fn sign_in(&self, passphrase: &str, typed: bool) -> Result<View, Error> {
         let keys = AccountKeys::from_passphrase(passphrase)?;
+        let words = keys::tidy(passphrase);
         let _session = self.session.lock().await;
         let known;
         // an account made for a code Nym may have taken: it comes back when this sign in does not happen
@@ -179,10 +189,15 @@ impl Account {
                 inner.generation += 1;
                 inner.fresh = false;
                 let before = std::mem::take(&mut inner.state);
-                if !before.signed_in && before.account.as_ref().is_some_and(|kept| kept.words.is_some()) {
+                if !before.signed_in && before.account.as_ref().is_some_and(Credentials::made) {
                     unsettled = Some(before);
                 }
-                inner.state.account = Some(Credentials { key: secret, device_key: DeviceKey::generate().to_secret(), words: None });
+                inner.state.account = Some(Credentials { key: secret, device_key: DeviceKey::generate().to_secret(), words: Some(words), typed });
+                self.save(&inner).await?;
+            } else if let Some(kept) = inner.state.account.as_mut().filter(|kept| kept.words.is_none()) {
+                // kept before the words were
+                kept.words = Some(words);
+                kept.typed = typed;
                 self.save(&inner).await?;
             }
         }
@@ -199,7 +214,7 @@ impl Account {
         }
     }
 
-    /// The words of an account the program made, while it is signed in.
+    /// The words of the account, while it is signed in. None for one signed in to before they were kept.
     pub async fn words(&self) -> Option<String> {
         let inner = self.inner.lock().await;
         if !inner.state.signed_in {
@@ -218,7 +233,7 @@ impl Account {
         let _session = self.session.lock().await;
         let (signed_in, kept) = {
             let inner = self.inner.lock().await;
-            (inner.state.signed_in, inner.state.account.as_ref().is_some_and(|kept| kept.words.is_some()))
+            (inner.state.signed_in, inner.state.account.as_ref().is_some_and(Credentials::made))
         };
         if signed_in {
             let (keys, device, generation) = self.keys().await?;
@@ -249,7 +264,7 @@ impl Account {
         inner.generation += 1;
         inner.fresh = false;
         inner.state = State::default();
-        inner.state.account = Some(Credentials { key, device_key: DeviceKey::generate().to_secret(), words: Some(words) });
+        inner.state.account = Some(Credentials { key, device_key: DeviceKey::generate().to_secret(), words: Some(words), typed: false });
         let saved = self.save(&inner).await;
         if saved.is_err() {
             inner.state = State::default();
@@ -359,7 +374,7 @@ impl Account {
         }
         let id = state.account.as_ref().and_then(|kept| {
             let keys = AccountKeys::from_secret(&kept.key).ok()?;
-            Some(Device { id: keys.address, made: kept.words.is_some() })
+            Some(Device { id: keys.address, made: kept.made() })
         });
         View {
             account: id,

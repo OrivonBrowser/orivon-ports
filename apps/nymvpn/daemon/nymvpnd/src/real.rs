@@ -110,8 +110,9 @@ struct RealAccount(Arc<account::Account>, Arc<Page>);
 
 #[async_trait]
 impl Account for RealAccount {
-    async fn login(&self, passphrase: &str) -> Result<(), Fail> {
-        self.0.login(passphrase).await.map(drop).map_err(|e| account_fail(&self.1, e))
+    async fn login(&self, passphrase: &str, made: bool) -> Result<(), Fail> {
+        let result = if made { self.0.login_made(passphrase).await } else { self.0.login(passphrase).await };
+        result.map(drop).map_err(|e| account_fail(&self.1, e))
     }
 
     async fn redeem(&self, code: &str) -> Result<bool, Fail> {

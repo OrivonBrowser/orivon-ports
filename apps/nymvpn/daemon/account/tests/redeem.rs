@@ -52,8 +52,9 @@ async fn the_words_given_back_sign_in_to_the_same_account() {
     let words = account.words().await.unwrap();
     let other = open(&nym, &Arc::new(Disk::default()), None);
     let view = other.login(&words).await.unwrap();
-    assert_eq!(view.account.unwrap().id, id);
-    assert_eq!(other.words().await, None);
+    let device = view.account.unwrap();
+    assert_eq!((device.id, device.made), (id, false));
+    assert_eq!(other.words().await, Some(words));
 }
 
 #[tokio::test(start_paused = true)]
@@ -217,7 +218,7 @@ async fn other_words_replace_a_kept_account() {
     nym.accounts.lock().unwrap().insert(ADDRESS.to_string());
     let view = account.login(PASSPHRASE).await.unwrap();
     assert!(!view.account.unwrap().made);
-    assert!(disk.last()["account"].get("words").is_none());
+    assert_eq!(disk.last()["account"]["words"], PASSPHRASE);
     assert!(account.logout().await.unwrap());
 }
 
@@ -262,10 +263,32 @@ async fn an_answer_lost_while_signed_in_is_told_from_a_refusal_by_the_plan() {
 async fn a_state_kept_without_words_still_loads() {
     let _bound = bound();
     let (nym, disk, _account) = signed_in().await;
-    let kept: Value = disk.last();
-    assert!(kept["account"].get("words").is_none() && kept["version"] == json!(1));
+    let mut kept: Value = disk.last();
+    let credentials = kept["account"].as_object_mut().unwrap();
+    credentials.remove("words");
+    credentials.remove("typed");
+    assert_eq!(kept["version"], json!(1));
     let account = open(&nym, &disk, Some(kept));
     assert!(account.signed_in().await);
     assert!(!account.view().await.account.unwrap().made);
     assert_eq!(account.words().await, None);
+    // giving them again keeps them, on the same device
+    let device = disk.last()["account"]["device_key"].clone();
+    account.login(PASSPHRASE).await.unwrap();
+    assert_eq!(account.words().await.as_deref(), Some(PASSPHRASE));
+    assert_eq!(disk.last()["account"]["device_key"], device);
+    assert!(!account.view().await.account.unwrap().made);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_account_made_outside_is_signed_in_to_with_its_words_still_to_save() {
+    let _bound = bound();
+    let (nym, disk, account) = fresh();
+    nym.accounts.lock().unwrap().insert(ADDRESS.to_string());
+    let view = account.login_made(&format!("  {}\n", PASSPHRASE.to_uppercase())).await.unwrap();
+    assert!(view.account.unwrap().made);
+    assert_eq!(account.words().await.as_deref(), Some(PASSPHRASE));
+    // and stays so over a restart
+    let again = open(&nym, &disk, Some(disk.last()));
+    assert!(again.view().await.account.unwrap().made);
 }

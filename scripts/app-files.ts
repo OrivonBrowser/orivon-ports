@@ -145,10 +145,10 @@ const NODE_PACKAGE_LICENCE = /^apps\/[a-z0-9-]+\/node\/orivon-[a-z0-9-]+\/LICENS
 
 /**
  * NymVPN, an app written here on Nym's libraries and under GPL-3.0-only as a whole (`LICENSE`): the contract between its program and
- * its page, the plans and codes the page offers, the changes its build makes to five crates (patches, whose context lines are those
+ * its page, the plan and the referral code the payment page opens with, the changes its build makes to five crates (patches, whose context lines are those
  * crates'), two answers of Nym's public directory its tests read, and test code that is not itself a test file. Each is named.
  */
-const NYMVPN_FILE = /^apps\/nymvpn\/(?:LICENSE|PROTOCOL\.md|plans\.json|referral\.json|build\/patches\/(?:nym|(?:boringtun|hyper-util|smoltcp|tokio-smoltcp)-[0-9.]+)\.patch|daemon\/\.gitignore|daemon\/link\/tests\/data\/(?:described|dvpn)\.json|test\/(?:harness|page)\.ts|test\/(?:fake-program|live|node-launch|node-net|plans\.live|shim-host)\.mjs)$/
+const NYMVPN_FILE = /^apps\/nymvpn\/(?:LICENSE|PROTOCOL\.md|plan\.json|referral\.json|build\/patches\/(?:nym|(?:boringtun|hyper-util|smoltcp|tokio-smoltcp)-[0-9.]+)\.patch|daemon\/\.gitignore|daemon\/link\/tests\/data\/(?:described|dvpn)\.json|test\/(?:harness|nym-page|page)\.ts|test\/(?:fake-program|live|node-launch|node-net|plan\.live|shim-host)\.mjs)$/
 
 /**
  * Each site's own folder as a repository path, the `sites` of `isAllowedAppFile`. It is the

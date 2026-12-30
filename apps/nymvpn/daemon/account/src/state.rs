@@ -50,9 +50,22 @@ impl Default for State {
 pub(crate) struct Credentials {
     pub key: Secret,
     pub device_key: Secret,
-    /// The 24 words, when the program made the account from a code: the person has seen them nowhere else.
+    /// The words, which open the account's page on nym.com. None in a state kept before they were.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub words: Option<Secret>,
+    /// The person gave the words, so they have them. Without it the account was made for them, and they may have seen its words nowhere.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub typed: bool,
+}
+
+impl Credentials {
+    pub fn made(&self) -> bool {
+        self.words.is_some() && !self.typed
+    }
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 /// The last summary Nym gave.
