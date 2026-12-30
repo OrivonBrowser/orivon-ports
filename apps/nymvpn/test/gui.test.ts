@@ -79,8 +79,9 @@ describe('the settings page', () => {
 
   it('says that Nym is slow once it is, how long it has been, and that it connects by itself', async () => {
     let clock = Date.parse('2026-12-23T15:00:00Z')
-    const made = page({}, { now: () => clock })
+    const made = page({ state: JSON.stringify({ signedIn: true }) }, { now: () => clock })
     await made.view.start()
+    await at(made, 'ready')
     const waitingSince = clock / 1000 - 10
     made.publishStatus({ phase: 'getting-tickets', waitingSince })
     await at(made, 'working')
@@ -98,8 +99,9 @@ describe('the settings page', () => {
   it('writes the waiting time again while nothing else changes', async () => {
     let clock = Date.parse('2026-12-23T15:00:00Z')
     const timers: Array<{ run: () => void, ms: number }> = []
-    const made = page({}, { now: () => clock, after: (run: () => void, ms: number) => { timers.push({ run, ms }) } })
+    const made = page({ state: JSON.stringify({ signedIn: true }) }, { now: () => clock, after: (run: () => void, ms: number) => { timers.push({ run, ms }) } })
     await made.view.start()
+    await at(made, 'ready')
     made.publishStatus({ phase: 'getting-tickets', waitingSince: clock / 1000 - 60 })
     await until(() => made.el('working-words').textContent.includes(' 1 min ago'))
     clock += 5 * 60_000
