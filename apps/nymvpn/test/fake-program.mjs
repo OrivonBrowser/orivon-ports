@@ -26,7 +26,7 @@ const COUNTRIES = [
  * @returns {any}
  */
 export function fakeProgram (net, options = {}) {
-  const { passphrases = [FAKE_PASSPHRASE, FAKE_WORDS], port = 1, healthUrl = HEALTH, removed = true, dial, redeemFails, planLate = false, wordless = false } = options
+  const { passphrases = [FAKE_PASSPHRASE, FAKE_WORDS], port = 1, healthUrl = HEALTH, removed = true, dial, redeemFails, planLate = false, wordless = false, loginFails } = options
   let { subscribed = true, made = false } = options
   const fake = { asks: [], streams: [], logins: 0, codes: [] }
   let finish
@@ -79,6 +79,7 @@ export function fakeProgram (net, options = {}) {
     },
     async login (message) {
       fake.logins += 1
+      if (loginFails !== undefined) throw { code: loginFails, words: `fake ${loginFails}` }
       if (!passphrases.includes(message.passphrase)) throw { code: 'bad-passphrase', words: 'not a passphrase' }
       const health = await question('http', { method: 'GET', url: healthUrl, headers: { accept: 'application/json' }, body: null, timeoutMs: 5000 })
       fake.health = health

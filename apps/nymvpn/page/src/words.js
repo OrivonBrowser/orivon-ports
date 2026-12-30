@@ -1,4 +1,4 @@
-// The 24 words of an account that was made for the person. They are asked for when their card opens and leave the document
+// The 24 words of the account in use. Those of one made for the person open by themselves until they are saved. They are asked for when their card opens and leave the document
 // when it closes.
 
 export const savedKey = (id) => `nymvpn-words-saved-${id}`
@@ -32,7 +32,7 @@ export function bindWords ({ document, el, kept, clipboard, say, read, changed }
     const list = reply.ok ? listOf(reply.words) : []
     if (list.length === 0) {
       failed = true
-      el('words-problem').textContent = 'NymVPN could not read your words.'
+      el('words-problem').textContent = reply.ok ? 'NymVPN does not have the words of this account.' : 'NymVPN could not read your words.'
     } else {
       words = list
       el('words-list').replaceChildren(...list.map((word) => {
@@ -73,18 +73,19 @@ export function bindWords ({ document, el, kept, clipboard, say, read, changed }
   return {
     /** `account` is the signed-in account of the status, or null. `quiet`: the card opens only when it is asked for. */
     show (account, quiet = false) {
-      const made = account?.made === true && typeof account.id === 'string'
-      if (!made || account.id !== id) {
+      const next = typeof account?.id === 'string' ? account.id : undefined
+      if (next !== id) {
         if (id !== undefined) close()
-        id = made ? account.id : undefined
+        id = next
         asked = false
       }
-      const saved = made && kept.has(savedKey(id))
-      const open = made && (asked || (!saved && !quiet))
+      // A person who gave the words has them.
+      const saved = account?.made !== true || kept.has(savedKey(id))
+      const open = id !== undefined && (asked || (!saved && !quiet))
       if (!open && (words !== undefined || loading || failed)) close()
       el('words-card').hidden = !open
-      el('show-words').hidden = !made || open
-      el('confirm-words').hidden = !made
+      el('show-words').hidden = id === undefined || open
+      el('confirm-words').hidden = id === undefined
       el('words-saved').textContent = saved ? 'Hide the words' : 'I have saved them'
       el('words-copy').hidden = words === undefined
       el('words-retry').hidden = !failed

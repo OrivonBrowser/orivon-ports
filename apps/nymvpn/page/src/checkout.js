@@ -7,6 +7,8 @@
 import { PAY, SITE, SIGN_IN_AND_PAY } from './pay.js'
 
 export const LOOK_MS = 700
+/** How many looks in a row must agree on an account the page does not call new: it says so only a moment after it wrote it down. */
+export const SURE_LOOKS = 5
 export const RETRY_MS = 1_000
 const RETRIES = 3
 
@@ -40,14 +42,16 @@ export function accountIn (seen) {
 
 /**
  * `frame` holds the page. `state(name)` is told `opening`, `shown`, `failed` or `unsupported`; `seen(account, path)` what the
- * page is signed in to, once two looks agree, and where it is; `popup(address)` of a window it asked for, which never opens.
+ * page is signed in to, once it stands still, and where it is; `popup(address)` of a window it asked for, which never opens.
  */
 export function createCheckout ({ document, frame, after, state, seen, popup }) {
   // Counts openings: whatever a page that was closed still answers is dropped.
   let opening = 0
+  let again
 
   function close () {
     opening += 1
+    again = undefined
     frame.replaceChildren()
   }
 
@@ -66,24 +70,31 @@ export function createCheckout ({ document, frame, after, state, seen, popup }) 
     let failures = 0
     let standing = false
     let before
+    let looks = 0
+    // Where a load failed, which is where the page goes on: after a payment that is no longer the page to pay on.
+    let missed
 
-    const load = () => page.loadURL(signedIn ? target : DOOR).catch(() => {})
+    const load = () => page.loadURL(missed ?? (signedIn ? target : DOOR)).catch(() => {})
 
     async function look () {
       if (!live()) return
       const answer = await page.executeJavaScript(LOOK).catch(() => null)
       if (!live()) return
       const found = accountIn(answer)
-      // The page writes an account down in steps: it is told of once it stands still.
-      if (found !== null && found.words === before?.words && found.made === before.made) seen(found, answer.path)
-      else if (found === null && typeof answer?.path === 'string') seen(null, answer.path)
+      looks = found !== null && found.words === before?.words && found.made === before.made ? looks + 1 : 1
       before = found
+      // The page writes an account down in steps, the mark of a new one last.
+      if (found !== null && looks >= (found.made ? 2 : SURE_LOOKS)) seen(found, answer.path)
+      else if (typeof answer?.path === 'string') seen(null, answer.path)
       after(look, LOOK_MS)
     }
 
     let looking = false
     // The engine's own error page is ready too, and is no page of the site.
-    page.addEventListener('did-navigate', () => { standing = true })
+    page.addEventListener('did-navigate', () => {
+      standing = true
+      missed = undefined
+    })
     page.addEventListener('dom-ready', async () => {
       if (!live() || !standing) return
       if (!signedIn) {
@@ -104,16 +115,42 @@ export function createCheckout ({ document, frame, after, state, seen, popup }) 
       // -3 is a load another one took the place of.
       if (!live() || event.isMainFrame === false || event.errorCode === -3) return
       standing = false
+      if (signedIn && URL.canParse(event.validatedURL ?? '')) {
+        missed = event.validatedURL
+        const { origin, pathname } = new URL(missed)
+        if (origin === SITE) seen(null, pathname)
+      }
       failures += 1
       if (failures > RETRIES) return state('failed')
       after(() => { if (live()) load() }, RETRY_MS)
     })
-    page.addEventListener('render-process-gone', () => { if (live()) state('failed') })
+    again = () => {
+      failures = 0
+      state('opening')
+      load()
+    }
+    // Gone: its process ended, or the browser took it back.
+    for (const type of ['render-process-gone', 'destroyed']) {
+      page.addEventListener(type, () => {
+        if (!live()) return
+        again = undefined
+        state('failed')
+      })
+    }
     page.addEventListener('orivon-popup', (event) => { if (live()) popup(event.detail.url) })
     page.setAttribute('aria-label', 'Nym\'s payment page')
     page.setAttribute('src', signedIn ? target : DOOR)
     frame.replaceChildren(page)
   }
 
-  return { open, close }
+  return {
+    open,
+    close,
+    /** Loads the address that failed once more. False when there is no page to load it in. */
+    again () {
+      if (again === undefined) return false
+      again()
+      return true
+    }
+  }
 }

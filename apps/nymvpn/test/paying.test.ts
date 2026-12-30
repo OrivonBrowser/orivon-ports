@@ -126,15 +126,38 @@ describe('an account made on Nym\'s page', () => {
     expect(made.webviews).toHaveLength(1)
   })
 
-  it('never takes the place of the account in use here', async () => {
+  it('that NymVPN is refused for good is said once, and not asked for again', async () => {
+    const made = stepped({ fake: { loginFails: 'device-limit' } })
+    await made.view.start()
+    await at(made, 'signed-out')
+    await until(() => made.el('pay-cover').hidden)
+    made.nym().signIn({ id: FAKE_ID, words: FAKE_PASSPHRASE })
+    await until(() => made.el('pay-problem').textContent !== '')
+    expect(made.el('pay-problem').textContent).toBe('NymVPN could not sign in to the account of Nym\'s page. This account already has its full number of devices. Remove one on nym.com, then try again.')
+    made.tick(0)
+    await settle()
+    await settle()
+    expect(made.launched[0]!.logins).toBe(1)
+    expect(made.webviews).toHaveLength(1)
+  })
+
+  it('never takes the place of the account in use here, and is signed in to once that one is signed out', async () => {
     const made = stepped({ state: signedIn, fake: { subscribed: false } })
     await made.view.start()
     await at(made, 'no-subscription')
     await until(() => made.el('pay-cover').hidden)
-    made.nym().signIn({ id: `n1${'z'.repeat(38)}`, words: FAKE_WORDS }, true)
+    const id = `n1${'z'.repeat(38)}`
+    made.nym().signIn({ id, words: FAKE_WORDS }, true)
     await until(() => made.el('pay-note').textContent !== '')
-    expect(made.el('pay-note').textContent).toBe('Nym\'s page is signed in to another account than NymVPN. To use that one, sign out below first.')
+    expect(made.el('pay-note').textContent).toBe('Nym\'s page is signed in to another account than NymVPN. To use that one, sign out below: NymVPN then signs in to it.')
     expect(made.launched[0]!.logins).toBe(0)
+    made.el('signout').fire('click')
+    made.el('confirm-yes').fire('click')
+    await until(() => made.launched[0]!.logins === 1 && made.webviews.length === 2)
+    await until(() => made.el('pay-cover').hidden)
+    // Its words were nowhere else: they are here now, still to be saved.
+    expect(signedInAs(made.nym())?.mnemonic).toBe(FAKE_WORDS)
+    expect(made.el('show-words').hidden).toBe(false)
   })
 
   it('is taken only in the shape of one, and only from nym.com', async () => {
@@ -205,6 +228,39 @@ describe('waiting for the plan', () => {
 })
 
 describe('what stands in the way', () => {
+  it('sends a load that failed after the payment back to where it was going, never to pay again', async () => {
+    const made = stepped({ state: signedIn, fake: { subscribed: false } })
+    await made.view.start()
+    await at(made, 'no-subscription')
+    await until(() => made.el('pay-cover').hidden && made.reads() === 1)
+    await settle()
+    const back = 'https://nym.com/checkout-v2/payment-status?paymentId=1'
+    made.nym().failing = 5
+    void (made.nym() as any).loadURL(back).catch(() => {})
+    await until(() => made.reads() === 2)
+    for (let turn = 0; turn < 3; turn += 1) {
+      await until(() => made.timers.some((timer) => timer.ms === 1_000))
+      made.tick(1_000)
+    }
+    await until(() => !made.el('pay-failed').hidden)
+    made.nym().failing = 0
+    made.el('pay-again').fire('click')
+    await until(() => made.el('pay-failed').hidden && made.el('pay-cover').hidden)
+    expect(made.webviews).toHaveLength(1)
+    expect(new Set(made.nym().loads.slice(2))).toEqual(new Set([back]))
+  })
+
+  it('opens a new page when the one shown is gone', async () => {
+    const made = stepped()
+    await made.view.start()
+    await until(() => made.el('pay-cover').hidden)
+    made.nym().fire('destroyed')
+    expect(made.el('pay-failed').hidden).toBe(false)
+    made.el('pay-again').fire('click')
+    await until(() => made.el('pay-cover').hidden)
+    expect(made.webviews).toHaveLength(2)
+  })
+
   it('is tried again by itself, then said, with a way to pay in a tab', async () => {
     const made = stepped({}, { failing: 9 })
     await made.view.start()
@@ -218,10 +274,10 @@ describe('what stands in the way', () => {
     expect(made.nym().loads).toHaveLength(4)
     expect(made.el('pay-failed-words').textContent).toMatch(/^Nym's payment page did not open\./)
     expect(made.el('pay-link').href).toBe(PAY)
-    made.gui.failing = 0
+    made.nym().failing = 0
     made.el('pay-again').fire('click')
     await until(() => made.el('pay-failed').hidden && made.el('pay-cover').hidden)
-    expect(made.webviews).toHaveLength(2)
+    expect(made.nym().loads).toEqual([PAY, PAY, PAY, PAY, PAY])
   })
 
   it('is said when this page may show no website', async () => {
@@ -239,7 +295,7 @@ describe('what stands in the way', () => {
     await until(() => made.el('pay-cover').hidden)
     expect(made.el('pay-window').hidden).toBe(true)
     made.nym().fire('orivon-popup', { detail: { url: 'https://nym.com/terms' } })
-    expect([made.el('pay-window').hidden, made.el('pay-window-link').href, made.el('pay-window-link').textContent]).toEqual([false, 'https://nym.com/terms', 'Open nym.com'])
+    expect([made.el('pay-window').hidden, made.el('pay-window-link').href, made.el('pay-window-link').textContent]).toEqual([false, 'https://nym.com/terms?ref=orivon', 'Open nym.com'])
     for (const url of ['https://pay.google.example/', 'http://nym.com/', 'about:blank', '']) {
       made.nym().fire('orivon-popup', { detail: { url } })
       expect(made.el('pay-window-link').href, url).toBe(PAY)
@@ -262,7 +318,14 @@ describe('a plan that runs out', () => {
     made.el('renew').fire('click')
     await until(() => made.el('pay-cover').hidden && made.webviews.length === 1)
     expect(signedInAs(made.nym())?.address).toBe(FAKE_ID)
-    expect(made.el('screen-connected').hidden).toBe(false)
+    expect([made.el('screen-connected').hidden, made.el('choose').hidden], 'the payment is the screen').toEqual([true, true])
+
+    // The tunnel drops, connects again and fails beside it: the page a person is paying in stays.
+    for (const phase of ['connecting', 'getting-tickets', 'failed']) {
+      made.publishStatus({ ...status, phase, problem: { code: 'failed', words: 'x' } })
+      await settle()
+      expect([made.el('pay').hidden, made.webviews.length, made.el('pay-frame').children.length], phase).toEqual([false, 1, 1])
+    }
     made.publishStatus({ ...status, subscription: { active: true, until: '2029-01-01T00:00:00Z' } })
     await until(() => made.el('pay').hidden)
     expect(made.el('renew-card').hidden).toBe(true)

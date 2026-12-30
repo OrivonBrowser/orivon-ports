@@ -16,6 +16,13 @@ export const PAY = `${SITE}${PURCHASE}&${REF}`
 /** The sign-in of nym.com, which goes on to the payment page: for an account whose words are not known here. */
 export const SIGN_IN_AND_PAY = `${SITE}/account/login?redirect=${encodeURIComponent(PURCHASE)}&${REF}`
 
+/** `address` with Orivon's code, when it is a page of nym.com. */
+export function withCode (address) {
+  const url = new URL(address)
+  if (url.origin === SITE) url.searchParams.set('ref', referral.code)
+  return url.href
+}
+
 /** Whole days left of a running plan when there are 7 or fewer, otherwise undefined. */
 export function daysLeft (subscription, now) {
   const left = Date.parse(subscription?.until) - now

@@ -42,7 +42,7 @@ The account is connected in both directions, by the place where nym.com keeps a 
 - **An account the page makes when the person pays**, or signs in to, is read from there within a second or two, before any money
   moves, and NymVPN signs in to it. Its 24 words are then kept with the account, and shown to be saved once the plan is on.
 
-An account in use here is never replaced by another one of the page's. The plan is noticed by reading the account every 30 s, every
+An account in use here is never replaced by another one of the page's, which NymVPN signs in to once the first is signed out. The plan is noticed by reading the account every 30 s, every
 10 s once Nym says a payment is on its way.
 
 A way to pay that needs a window of its own (Google Pay may) works only in a tab: the page says so and links one. An account made in a

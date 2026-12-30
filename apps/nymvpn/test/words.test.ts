@@ -42,13 +42,26 @@ describe('the words of an account made for the person', () => {
     expect(made.el('confirm-words').hidden).toBe(false)
   })
 
-  it('are not shown to a person who gave them', async () => {
+  it('are not put in front of a person who gave them, who can still ask for them', async () => {
     const made = page()
     await made.view.start()
     await at(made, 'signed-out')
     made.el('passphrase').value = FAKE_PASSPHRASE
     made.el('signin').fire('submit')
     await at(made, 'ready')
-    for (const id of ['words-card', 'show-words', 'confirm-words']) expect(made.el(id).hidden, id).toBe(true)
+    expect([made.el('words-card').hidden, made.el('show-words').hidden, made.el('confirm-words').hidden]).toEqual([true, false, false])
+    expect(made.launched[0]!.asks).not.toContain('words')
+    made.el('show-words').fire('click')
+    await until(() => made.el('words-list').children.length === 24)
+    expect(made.el('words-saved').textContent).toBe('Hide the words')
+  })
+
+  it('are said to be missing for an account signed in to before they were kept', async () => {
+    const made = page({ state: signedIn, fake: { wordless: true } })
+    await made.view.start()
+    await at(made, 'ready')
+    made.el('show-words').fire('click')
+    await until(() => made.el('words-problem').textContent !== '')
+    expect(made.el('words-problem').textContent).toBe('NymVPN does not have the words of this account.')
   })
 })

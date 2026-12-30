@@ -1,6 +1,6 @@
 // The settings page. It holds nothing secret: the passphrase is read from its box, sent once, and the box is emptied.
 
-import { countryName, countryOptions, screenOf, shortAccount, tidyPassphrase, timeLeftWords, trafficWords, usageWords, workingTitle, workingWords } from './gui-view.js'
+import { countryName, countryOptions, problemWords, screenOf, shortAccount, tidyPassphrase, timeLeftWords, trafficWords, usageWords, workingTitle, workingWords } from './gui-view.js'
 import { createKept } from './kept.js'
 import { bindPaying } from './paying.js'
 import { CHANNEL } from './service.js'
@@ -12,17 +12,7 @@ const RETELL_MS = 10_000
 
 const SECTIONS = ['loading', 'silent', 'working', 'ready', 'connected', 'failed']
 
-const PROBLEMS = {
-  'bad-passphrase': 'Those words are not a NymVPN passphrase. Check them and try again.',
-  'unknown-account': 'Nym has no account for this passphrase.',
-  'inactive-account': 'This account is not active.',
-  'device-limit': 'This account already has its full number of devices. Remove one on nym.com, then try again.',
-  offline: 'Nym could not be reached. Check your connection and try again.'
-}
-
 const STILL_LISTED = 'This device may still be listed on your NymVPN account; you can remove it on nym.com.'
-
-const sentence = (words) => words === '' ? words : words[0].toUpperCase() + words.slice(1)
 
 export function createGui ({ document, channel, clipboard, storage, names, now = Date.now, after = setTimeout }) {
   const el = (id) => document.getElementById(id)
@@ -52,7 +42,7 @@ export function createGui ({ document, channel, clipboard, storage, names, now =
   }
 
   const say = (text) => { el('message').textContent = text }
-  const problem = (reply) => { el('problem').textContent = reply.ok ? '' : PROBLEMS[reply.code] ?? (reply.words || 'Something went wrong.') }
+  const problem = (reply) => { el('problem').textContent = reply.ok ? '' : problemWords(reply) }
 
   const kept = createKept(storage)
   const paying = bindPaying({
@@ -117,14 +107,11 @@ export function createGui ({ document, channel, clipboard, storage, names, now =
 
   function show () {
     const next = screenOf(view)
-    // The reads made beside Nym's payment page leave it standing.
-    if (paying.open && view?.status?.phase === 'checking') return
+    if (paying.holds(next, view?.status)) return
     screen = next
-    for (const name of SECTIONS) el(`screen-${name}`).hidden = name !== next
     const status = view?.status
     const signedIn = ['no-subscription', 'working', 'ready', 'connected', 'failed'].includes(next)
     el('account').hidden = !signedIn
-    el('choose').hidden = !(next === 'ready' || next === 'connected' || next === 'failed')
     const leaving = status?.phase === 'signing-out'
     el('signout').hidden = !signedIn || confirming || leaving
     el('confirm').hidden = !signedIn || !confirming || leaving
@@ -133,6 +120,9 @@ export function createGui ({ document, channel, clipboard, storage, names, now =
     el('account-id').textContent = shortAccount(id)
     el('account-id').title = id
     paying.show(next, status)
+    // The payment is the screen, also where the plan still runs.
+    for (const name of SECTIONS) el(`screen-${name}`).hidden = paying.open || name !== next
+    el('choose').hidden = paying.open || !(next === 'ready' || next === 'connected' || next === 'failed')
     words.show(signedIn ? status.account : null, paying.open)
 
     if (next === 'working') {
@@ -142,7 +132,7 @@ export function createGui ({ document, channel, clipboard, storage, names, now =
       retell()
     }
     // Nym can end a sign-in by itself, and says why with the status.
-    if (next === 'signed-out' && status.problem) el('problem').textContent = PROBLEMS[status.problem.code] ?? sentence(status.problem.words ?? '')
+    if (next === 'signed-out' && status.problem) el('problem').textContent = problemWords(status.problem)
     if (next === 'failed') el('title-failed').textContent = status.problem?.code === 'blocked' ? 'This network blocks NymVPN' : 'NymVPN failed'
     if (next === 'connected') {
       el('entry-country').textContent = countryName(status.entry?.country, names)
@@ -153,7 +143,7 @@ export function createGui ({ document, channel, clipboard, storage, names, now =
       el('time-left').textContent = timeLeftWords(status.subscription?.until, now())
     }
     if (next === 'failed') {
-      el('failed-words').textContent = sentence(status.problem?.words ?? 'Something went wrong.')
+      el('failed-words').textContent = problemWords({ words: status.problem?.words })
       // The same words, as the answer to the command that failed, are already below.
       el('problem').textContent = ''
     }

@@ -14,7 +14,7 @@ export interface NymPage {
   fire: (type: string, extra?: Record<string, unknown>) => void
   /** Makes an account, or signs in to one, as the page does: the account first, the mark of a new one a moment later. */
   signIn: (account: { id: string, words: string }, made?: boolean) => void
-  /** Moves within the page's site. */
+  /** Moves by itself, as a page does when its script or another site sends it on. */
   goTo: (url: string) => void
 }
 
@@ -39,7 +39,7 @@ export function nymPage (failing = 0): NymPage & Record<string, unknown> {
       page.url = url
       if (page.failing > 0) {
         page.failing -= 1
-        page.fire('did-fail-load', { errorCode: -21, isMainFrame: true })
+        page.fire('did-fail-load', { errorCode: -21, isMainFrame: true, validatedURL: url })
         // The engine's error page is ready like any other.
         page.fire('dom-ready')
         throw new Error('ERR_NETWORK_CHANGED')
